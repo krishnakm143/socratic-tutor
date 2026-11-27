@@ -1,0 +1,130 @@
+{
+  "data": {
+    "learners": 200,
+    "rows": 38126,
+    "skills": 20
+  },
+  "parameter_recovery": {
+    "grid": {
+      "mae": {
+        "p_init": 0.0374,
+        "p_learn": 0.0195,
+        "p_slip": 0.0193,
+        "p_guess": 0.0209
+      },
+      "mean_mae": 0.0243,
+      "pearson_r": {
+        "p_init": 0.879,
+        "p_learn": 0.919,
+        "p_slip": 0.761,
+        "p_guess": 0.925
+      },
+      "fit_seconds": 6.98
+    },
+    "em": {
+      "mae": {
+        "p_init": 0.0353,
+        "p_learn": 0.0146,
+        "p_slip": 0.0069,
+        "p_guess": 0.0109
+      },
+      "mean_mae": 0.0169,
+      "pearson_r": {
+        "p_init": 0.889,
+        "p_learn": 0.955,
+        "p_slip": 0.974,
+        "p_guess": 0.971
+      },
+      "fit_seconds": 0.5
+    },
+    "grid+em": {
+      "mae": {
+        "p_init": 0.0353,
+        "p_learn": 0.0146,
+        "p_slip": 0.0069,
+        "p_guess": 0.0109
+      },
+      "mean_mae": 0.0169,
+      "pearson_r": {
+        "p_init": 0.889,
+        "p_learn": 0.955,
+        "p_slip": 0.974,
+        "p_guess": 0.971
+      },
+      "fit_seconds": 2.04
+    }
+  },
+  "auc": {
+    "n_train_learners": 160,
+    "n_test_learners": 40,
+    "n_predictions": 7775,
+    "auc_bkt": 0.8118,
+    "auc_skill_difficulty_baseline": 0.5992,
+    "auc_previous_answer_baseline": 0.7366,
+    "accuracy_bkt@0.5": 0.7691
+  },
+  "policies": {
+    "adaptive": {
+      "mean_questions_to_mastery": 194.6,
+      "median_questions_to_mastery": 174.5,
+      "p90_questions_to_mastery": 286.2,
+      "reached_full_mastery_pct": 100.0,
+      "skills_known_after_50": 7.98,
+      "skills_known_after_100": 12.81,
+      "skills_known_after_200": 18.43,
+      "true_mastery_when_policy_declared_done": 0.933,
+      "bkt_auc_on_policy_logs": 0.7505,
+      "questions_saved_by_adaptive_pct": 0.0
+    },
+    "mastery_linear": {
+      "mean_questions_to_mastery": 236.8,
+      "median_questions_to_mastery": 173.5,
+      "p90_questions_to_mastery": 428.29999999999995,
+      "reached_full_mastery_pct": 98.5,
+      "skills_known_after_50": 7.63,
+      "skills_known_after_100": 12.38,
+      "skills_known_after_200": 17.49,
+      "true_mastery_when_policy_declared_done": 0.891,
+      "bkt_auc_on_policy_logs": 0.733,
+      "questions_saved_by_adaptive_pct": 17.8
+    },
+    "linear": {
+      "mean_questions_to_mastery": 347.3,
+      "median_questions_to_mastery": 284.0,
+      "p90_questions_to_mastery": 640.5999999999999,
+      "reached_full_mastery_pct": 96.5,
+      "skills_known_after_50": 7.19,
+      "skills_known_after_100": 10.03,
+      "skills_known_after_200": 14.96,
+      "true_mastery_when_policy_declared_done": 0.866,
+      "bkt_auc_on_policy_logs": 0.7185,
+      "questions_saved_by_adaptive_pct": 44.0
+    },
+    "random": {
+      "mean_questions_to_mastery": 393.8,
+      "median_questions_to_mastery": 324.5,
+      "p90_questions_to_mastery": 714.3999999999999,
+      "reached_full_mastery_pct": 95.0,
+      "skills_known_after_50": 4.7,
+      "skills_known_after_100": 7.49,
+      "skills_known_after_200": 12.87,
+      "true_mastery_when_policy_declared_done": 0.857,
+      "bkt_auc_on_policy_logs": 0.7139,
+      "questions_saved_by_adaptive_pct": 50.6
+    }
+  },
+  "content": {
+    "items": 80,
+    "items_by_type": {
+      "numeric": 37,
+      "exact": 29,
+      "rubric": 2,
+      "code": 12
+    },
+    "reference_answers_graded_correct_pct": 100.0,
+    "wrong_answers_rejected_pct": 100.0,
+    "authored_hints_passing_guardrail_pct": 100.0,
+    "adversarial_leaky_hints_blocked_pct": 100.0
+  },
+  "runtime_seconds": 12.9
+}

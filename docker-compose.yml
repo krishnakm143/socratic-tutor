@@ -1,0 +1,14 @@
+services:
+  tutor:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - tutor-state:/app/var
+    restart: unless-stopped
+
+volumes:
+  tutor-state:

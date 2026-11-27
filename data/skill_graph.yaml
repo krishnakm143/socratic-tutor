@@ -1,0 +1,107 @@
+# Skill graph for "Foundations: Algebra + Introductory Python".
+# Each skill lists its prerequisites; the graph must be a DAG (validated on load).
+subject: algebra-and-python-foundations
+version: 1
+skills:
+  # ---------------------------------------------------------------- algebra
+  - id: alg_order_of_operations
+    name: Order of operations
+    domain: algebra
+    description: Evaluate arithmetic expressions using operator precedence and parentheses.
+    prerequisites: []
+  - id: alg_negative_numbers
+    name: Negative numbers
+    domain: algebra
+    description: Add, subtract and multiply signed integers.
+    prerequisites: []
+  - id: alg_fractions
+    name: Fractions
+    domain: algebra
+    description: Add, multiply and divide fractions.
+    prerequisites: [alg_order_of_operations]
+  - id: alg_exponents
+    name: Exponents
+    domain: algebra
+    description: Evaluate powers and apply the product, power and zero-exponent rules.
+    prerequisites: [alg_order_of_operations]
+  - id: alg_expressions
+    name: Algebraic expressions
+    domain: algebra
+    description: Substitute values into expressions and translate words into expressions.
+    prerequisites: [alg_order_of_operations, alg_negative_numbers]
+  - id: alg_distributive
+    name: Distributive property
+    domain: algebra
+    description: Expand and simplify expressions using a(b + c) = ab + ac.
+    prerequisites: [alg_expressions]
+  - id: alg_one_step_equations
+    name: One-step equations
+    domain: algebra
+    description: Solve equations that need a single inverse operation.
+    prerequisites: [alg_expressions]
+  - id: alg_two_step_equations
+    name: Multi-step linear equations
+    domain: algebra
+    description: Solve linear equations needing two or more inverse operations.
+    prerequisites: [alg_one_step_equations, alg_distributive]
+  - id: alg_linear_functions
+    name: Linear functions
+    domain: algebra
+    description: Read slope and intercept, evaluate y = mx + b, compute slope from two points.
+    prerequisites: [alg_two_step_equations, alg_fractions]
+  - id: alg_systems
+    name: Systems of linear equations
+    domain: algebra
+    description: Solve 2x2 linear systems by substitution or elimination.
+    prerequisites: [alg_linear_functions]
+  # ----------------------------------------------------------------- python
+  - id: py_variables
+    name: Variables and assignment
+    domain: python
+    description: Assignment, reassignment, aliasing of immutable values and tuple unpacking.
+    prerequisites: []
+  - id: py_arithmetic
+    name: Python arithmetic operators
+    domain: python
+    description: Floor division, modulo, exponentiation and operator precedence in Python.
+    prerequisites: [py_variables, alg_order_of_operations]
+  - id: py_strings
+    name: Strings
+    domain: python
+    description: Indexing, slicing, len() and common string methods.
+    prerequisites: [py_variables]
+  - id: py_booleans
+    name: Booleans and comparisons
+    domain: python
+    description: Comparison operators, and/or/not, truthiness.
+    prerequisites: [py_arithmetic]
+  - id: py_conditionals
+    name: Conditionals
+    domain: python
+    description: if / elif / else control flow.
+    prerequisites: [py_booleans]
+  - id: py_lists
+    name: Lists
+    domain: python
+    description: Indexing, slicing, append and len on lists.
+    prerequisites: [py_strings]
+  - id: py_functions
+    name: Functions
+    domain: python
+    description: Defining functions, parameters, default arguments, return values, higher-order functions.
+    prerequisites: [py_conditionals]
+  - id: py_for_loops
+    name: For loops
+    domain: python
+    description: Iterating over ranges, strings and lists; accumulator patterns.
+    prerequisites: [py_lists, py_conditionals]
+  - id: py_dicts
+    name: Dictionaries
+    domain: python
+    description: Key lookup, insertion, .get() with defaults and counting patterns.
+    prerequisites: [py_lists]
+  - id: py_comprehensions
+    name: List comprehensions
+    domain: python
+    description: Building and filtering lists with comprehension syntax.
+    prerequisites: [py_for_loops, py_functions]

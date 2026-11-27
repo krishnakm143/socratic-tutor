@@ -1,0 +1,1065 @@
+# Templated item bank: 4 items per skill (80 total). Used directly offline and as the
+# fallback whenever LLM question generation is unavailable or fails validation.
+#
+# type:
+#   numeric -> answer parsed as a number (fractions like 3/4 accepted), tolerance `tol`
+#   exact   -> normalised string match against `answer` and optional `accept` list
+#   code    -> learner writes Python; graded by running `tests` in the restricted sandbox
+#   rubric  -> free text; graded by LLM rubric with keyword-concept fallback (`concepts`)
+# hints: Socratic levels 1 and 2 (must never contain the answer - enforced by guardrail).
+# explanation: level-3 "bottom-out" worked solution.
+items:
+  # ======================================================= alg_order_of_operations
+  - id: ooo-1
+    skill: alg_order_of_operations
+    difficulty: 1
+    type: numeric
+    prompt: "Evaluate: 3 + 4 * 2"
+    answer: "11"
+    hints:
+      - "Which operation does the order of operations ask you to do first: the addition or the multiplication?"
+      - "Compute the product 4 * 2 first. What happens when you then add 3 to that result?"
+    explanation: "Multiplication comes before addition: 4 * 2 = 8, then 3 + 8 = 11."
+  - id: ooo-2
+    skill: alg_order_of_operations
+    difficulty: 1
+    type: numeric
+    prompt: "Evaluate: (3 + 4) * 2"
+    answer: "14"
+    hints:
+      - "What do parentheses tell you about which part to evaluate first?"
+      - "What is the value inside the parentheses? Now double it."
+    explanation: "Parentheses first: 3 + 4 = 7, then 7 * 2 = 14."
+  - id: ooo-3
+    skill: alg_order_of_operations
+    difficulty: 2
+    type: numeric
+    prompt: "Evaluate: 20 - 12 / 4 + 1"
+    answer: "18"
+    hints:
+      - "Is there a division in the expression? Where does division sit relative to addition and subtraction?"
+      - "After computing 12 / 4, work left to right with the remaining subtraction and addition. What do you get?"
+    explanation: "12 / 4 = 3, then 20 - 3 = 17, then 17 + 1 = 18."
+  - id: ooo-4
+    skill: alg_order_of_operations
+    difficulty: 3
+    type: numeric
+    prompt: "Evaluate: 2 * (5 + 3)^2 / 4"
+    answer: "32"
+    hints:
+      - "There are parentheses, an exponent, a multiplication and a division. Which group comes first, and which second?"
+      - "Find the value in the parentheses, square it, then handle * and / from left to right. What is the square of the bracket?"
+    explanation: "(5 + 3) = 8, 8^2 = 64, 2 * 64 = 128, 128 / 4 = 32."
+
+  # ========================================================== alg_negative_numbers
+  - id: neg-1
+    skill: alg_negative_numbers
+    difficulty: 1
+    type: numeric
+    prompt: "Evaluate: -7 + 12"
+    answer: "5"
+    hints:
+      - "Picture a number line. If you start at -7 and move right, do you cross zero?"
+      - "How far is -7 from zero? How much of the 12 is left over after you reach zero?"
+    explanation: "Moving 12 to the right from -7: 7 steps reach zero, 5 more remain, so the answer is 5."
+  - id: neg-2
+    skill: alg_negative_numbers
+    difficulty: 1
+    type: numeric
+    prompt: "Evaluate: -4 * -6"
+    answer: "24"
+    hints:
+      - "What is the rule for the sign when you multiply two negative numbers?"
+      - "Multiply the absolute values 4 and 6. Which sign should the product carry?"
+    explanation: "Negative times negative is positive, and 4 * 6 = 24, so the result is 24."
+  - id: neg-3
+    skill: alg_negative_numbers
+    difficulty: 2
+    type: numeric
+    prompt: "Evaluate: -3 - (-8) + (-2)"
+    answer: "3"
+    hints:
+      - "What does subtracting a negative number turn into?"
+      - "Rewrite the expression using only additions of signed numbers. Starting from the first number, what do you get when you add the positive version of the second?"
+    explanation: "-3 - (-8) = -3 + 8 = 5, and 5 + (-2) = 3."
+  - id: neg-4
+    skill: alg_negative_numbers
+    difficulty: 3
+    type: numeric
+    prompt: "Evaluate: (-2)^3 - (-5)"
+    answer: "-3"
+    hints:
+      - "Is an odd power of a negative number positive or negative?"
+      - "Work out (-2)^3 first, then remember that subtracting a negative means adding. What do you get?"
+    explanation: "(-2)^3 = -8, and -8 - (-5) = -8 + 5 = -3."
+
+  # ================================================================ alg_fractions
+  - id: frac-1
+    skill: alg_fractions
+    difficulty: 1
+    type: numeric
+    prompt: "Evaluate: 1/4 + 2/4 (give a fraction or decimal)"
+    answer: "3/4"
+    tol: 0.001
+    hints:
+      - "The denominators are already the same. What do you do with the numerators?"
+      - "Keep the denominator of 4. What is the sum of the top numbers?"
+    explanation: "Same denominator, so add numerators: 1 + 2 = 3, giving 3/4 (0.75)."
+  - id: frac-2
+    skill: alg_fractions
+    difficulty: 2
+    type: numeric
+    prompt: "Evaluate: 2/3 * 9/4 (give a fraction or decimal)"
+    answer: "3/2"
+    tol: 0.001
+    hints:
+      - "When multiplying fractions, do you need a common denominator, or do you multiply straight across?"
+      - "Multiply numerators together and denominators together, then simplify. Can you cancel a common factor first?"
+    explanation: "(2 * 9) / (3 * 4) = 18/12 = 3/2 = 1.5."
+  - id: frac-3
+    skill: alg_fractions
+    difficulty: 2
+    type: numeric
+    prompt: "Evaluate: 1/2 + 1/3 (give a fraction or decimal)"
+    answer: "5/6"
+    tol: 0.005
+    hints:
+      - "Can you add fractions with different denominators directly? What do you need first?"
+      - "What is the least common denominator of halves and thirds? Rewrite each fraction with it."
+    explanation: "Common denominator 6: 1/2 = 3/6 and 1/3 = 2/6, so the sum is 5/6."
+  - id: frac-4
+    skill: alg_fractions
+    difficulty: 3
+    type: numeric
+    prompt: "Evaluate: (3/4) / (3/8)"
+    answer: "2"
+    hints:
+      - "Dividing by a fraction is the same as multiplying by what?"
+      - "Flip the second fraction and multiply. What do you get after cancelling?"
+    explanation: "(3/4) * (8/3) = 24/12 = 2."
+
+  # ================================================================ alg_exponents
+  - id: exp-1
+    skill: alg_exponents
+    difficulty: 1
+    type: numeric
+    prompt: "Evaluate: 2^5"
+    answer: "32"
+    hints:
+      - "What does the exponent tell you to do with the base?"
+      - "Write out 2 multiplied by itself the right number of times and keep a running product. 2, 4, 8, ... what comes next?"
+    explanation: "2^5 = 2 * 2 * 2 * 2 * 2 = 32."
+  - id: exp-2
+    skill: alg_exponents
+    difficulty: 2
+    type: numeric
+    prompt: "Simplify x^3 * x^4 to a single power of x. What is the exponent?"
+    answer: "7"
+    hints:
+      - "When you multiply powers with the same base, what happens to the exponents?"
+      - "Count how many factors of x there are in total if you wrote both powers out."
+    explanation: "Same base, so add exponents: 3 + 4 = 7, giving x^7."
+  - id: exp-3
+    skill: alg_exponents
+    difficulty: 2
+    type: numeric
+    prompt: "Evaluate: 5^0 + 4^1"
+    answer: "5"
+    hints:
+      - "What is any non-zero number raised to the power zero?"
+      - "What is a number raised to the power one? Add the two results."
+    explanation: "5^0 = 1 and 4^1 = 4, so the sum is 5."
+  - id: exp-4
+    skill: alg_exponents
+    difficulty: 3
+    type: numeric
+    prompt: "Evaluate: (2^3)^2 / 2^4"
+    answer: "4"
+    hints:
+      - "What happens to exponents when you raise a power to another power? And when you divide powers with the same base?"
+      - "Simplify everything to a single power of 2 first. What exponent remains?"
+    explanation: "(2^3)^2 = 2^6, and 2^6 / 2^4 = 2^2 = 4."
+
+  # ============================================================== alg_expressions
+  - id: expr-1
+    skill: alg_expressions
+    difficulty: 1
+    type: numeric
+    prompt: "If x = 4, evaluate 3x + 2"
+    answer: "14"
+    hints:
+      - "What does 3x mean when x is replaced by a number?"
+      - "Replace x with its value, multiply first, then add. What is 3 times x?"
+    explanation: "3 * 4 = 12, and 12 + 2 = 14."
+  - id: expr-2
+    skill: alg_expressions
+    difficulty: 2
+    type: numeric
+    prompt: "If a = -2 and b = 5, evaluate a*b - b"
+    answer: "-15"
+    hints:
+      - "Substitute both values carefully. What is the sign of a negative times a positive?"
+      - "Compute a*b first, then subtract b from that product. Watch the signs."
+    explanation: "a*b = -2 * 5 = -10, then -10 - 5 = -15."
+  - id: expr-3
+    skill: alg_expressions
+    difficulty: 2
+    type: numeric
+    prompt: "If x = 3, evaluate x^2 - 2x + 1"
+    answer: "4"
+    hints:
+      - "Which term should you evaluate first: the power or the products?"
+      - "Find x^2 and 2x separately, then combine them with the constant. What do you get?"
+    explanation: "x^2 = 9, 2x = 6, so 9 - 6 + 1 = 4."
+  - id: expr-4
+    skill: alg_expressions
+    difficulty: 3
+    type: exact
+    prompt: "Write an algebraic expression for: 'five less than twice a number n'."
+    answer: "2n-5"
+    accept: ["2*n-5", "-5+2n", "-5+2*n", "2n+(-5)"]
+    hints:
+      - "Break the phrase into pieces. What does 'twice a number' look like in symbols?"
+      - "'Five less than' something means you start from that something and do what to it?"
+    explanation: "Twice n is 2n, and five less than that is 2n - 5."
+
+  # ============================================================= alg_distributive
+  - id: dist-1
+    skill: alg_distributive
+    difficulty: 1
+    type: numeric
+    prompt: "Expand 3(x + 4). What is the constant term?"
+    answer: "12"
+    hints:
+      - "The distributive property says the outside factor multiplies every term inside. Which terms are inside?"
+      - "Multiply the outside factor by the number term inside. What product do you get?"
+    explanation: "3(x + 4) = 3x + 12, so the constant term is 12."
+  - id: dist-2
+    skill: alg_distributive
+    difficulty: 2
+    type: numeric
+    prompt: "Expand -2(3x - 5). What is the coefficient of x?"
+    answer: "-6"
+    hints:
+      - "Which inside term contains x, and what are you multiplying it by?"
+      - "Multiply the outside factor, including its sign, by the coefficient of x. What sign does the product have?"
+    explanation: "-2 * 3x = -6x, so the coefficient of x is -6 (the full expansion is -6x + 10)."
+  - id: dist-3
+    skill: alg_distributive
+    difficulty: 2
+    type: exact
+    prompt: "Expand 4(2x + 1). Write the result in the form ax+b."
+    answer: "8x+4"
+    accept: ["4+8x", "8*x+4", "4+8*x"]
+    hints:
+      - "How many terms are inside the parentheses, and does the outside factor multiply each one?"
+      - "Multiply the outside factor by the x-term, then by the constant. What two terms do you get?"
+    explanation: "4 * 2x = 8x and 4 * 1 = 4, so the expansion is 8x + 4."
+  - id: dist-4
+    skill: alg_distributive
+    difficulty: 3
+    type: numeric
+    prompt: "Simplify 2(x + 3) + 3(x - 1). What is the constant term?"
+    answer: "3"
+    hints:
+      - "Expand each bracket separately first. Which terms are constants after expanding?"
+      - "Collect the constant terms from both expansions. Remember one of them is negative."
+    explanation: "2(x + 3) = 2x + 6 and 3(x - 1) = 3x - 3; constants 6 - 3 = 3, so 5x + 3."
+
+  # ======================================================= alg_one_step_equations
+  - id: one-1
+    skill: alg_one_step_equations
+    difficulty: 1
+    type: numeric
+    prompt: "Solve for x: x + 7 = 15"
+    answer: "8"
+    hints:
+      - "What operation undoes adding 7?"
+      - "Do that same operation to both sides of the equation. What is left on the right?"
+    explanation: "Subtract 7 from both sides: x = 15 - 7 = 8."
+  - id: one-2
+    skill: alg_one_step_equations
+    difficulty: 1
+    type: numeric
+    prompt: "Solve for x: 4x = 36"
+    answer: "9"
+    hints:
+      - "x is being multiplied by 4. What is the inverse operation?"
+      - "Divide both sides by the coefficient of x. What is 36 divided by 4?"
+    explanation: "Divide both sides by 4: x = 36 / 4 = 9."
+  - id: one-3
+    skill: alg_one_step_equations
+    difficulty: 2
+    type: numeric
+    prompt: "Solve for x: x / 5 = -3"
+    answer: "-15"
+    hints:
+      - "x is being divided by 5. Which operation undoes division?"
+      - "Multiply both sides by 5. What sign will the result have?"
+    explanation: "Multiply both sides by 5: x = -3 * 5 = -15."
+  - id: one-4
+    skill: alg_one_step_equations
+    difficulty: 3
+    type: rubric
+    prompt: "In one or two sentences: why is it valid to subtract the same number from both sides of an equation?"
+    answer: "An equation states that both sides are equal, like a balanced scale; doing the same operation to both sides keeps them equal, so the new equation has the same solution."
+    concepts:
+      - ["equal", "balance", "balanced", "same value", "equality"]
+      - ["both sides", "each side", "same operation", "same thing", "same amount"]
+      - ["same solution", "still equal", "stays equal", "remain equal", "remains equal", "preserve", "keeps", "unchanged", "equivalent"]
+    hints:
+      - "What does the equals sign claim about the left side and the right side?"
+      - "Think of a balance scale. If you remove the same weight from each pan, what happens to the balance?"
+    explanation: "Both sides name the same value; applying an identical operation to equal quantities produces equal results, so equality (and the solution) is preserved."
+
+  # ======================================================= alg_two_step_equations
+  - id: two-1
+    skill: alg_two_step_equations
+    difficulty: 1
+    type: numeric
+    prompt: "Solve for x: 2x + 3 = 11"
+    answer: "4"
+    hints:
+      - "Which operation is applied to x last? Undo that one first."
+      - "Subtract the constant from both sides, then divide by the coefficient. What remains?"
+    explanation: "2x = 11 - 3 = 8, so x = 8 / 2 = 4."
+  - id: two-2
+    skill: alg_two_step_equations
+    difficulty: 2
+    type: numeric
+    prompt: "Solve for x: 5x - 7 = 18"
+    answer: "5"
+    hints:
+      - "What is the first inverse operation you should apply to get the x-term by itself?"
+      - "Add 7 to both sides. What do you then divide by?"
+    explanation: "5x = 18 + 7 = 25, so x = 25 / 5 = 5."
+  - id: two-3
+    skill: alg_two_step_equations
+    difficulty: 2
+    type: numeric
+    prompt: "Solve for x: x/3 + 4 = 10"
+    answer: "18"
+    hints:
+      - "Isolate the term with x first. What do you do with the + 4?"
+      - "Once you know what x/3 equals, what operation undoes dividing by 3?"
+    explanation: "x/3 = 10 - 4 = 6, so x = 6 * 3 = 18."
+  - id: two-4
+    skill: alg_two_step_equations
+    difficulty: 3
+    type: numeric
+    prompt: "Solve for x: 3(x - 2) = 2x + 5"
+    answer: "11"
+    hints:
+      - "Start by expanding the left side. What does 3(x - 2) become?"
+      - "Collect all x-terms on one side and all constants on the other. What is left?"
+    explanation: "3x - 6 = 2x + 5, so 3x - 2x = 5 + 6 and x = 11."
+
+  # ======================================================== alg_linear_functions
+  - id: lin-1
+    skill: alg_linear_functions
+    difficulty: 1
+    type: numeric
+    prompt: "For y = 3x - 2, what is y when x = 4?"
+    answer: "10"
+    hints:
+      - "What should you substitute in place of x?"
+      - "Multiply 3 by the x-value, then subtract 2. What do you get?"
+    explanation: "y = 3 * 4 - 2 = 12 - 2 = 10."
+  - id: lin-2
+    skill: alg_linear_functions
+    difficulty: 1
+    type: numeric
+    prompt: "What is the slope of the line y = -5x + 7?"
+    answer: "-5"
+    hints:
+      - "In the form y = mx + b, which letter represents the slope?"
+      - "Which number multiplies x in this equation (sign included)?"
+    explanation: "In y = mx + b the slope is m, the coefficient of x, which is -5."
+  - id: lin-3
+    skill: alg_linear_functions
+    difficulty: 2
+    type: numeric
+    prompt: "What is the slope of the line through the points (1, 2) and (3, 8)?"
+    answer: "3"
+    hints:
+      - "Slope is rise over run. How do you compute the rise between two points?"
+      - "Find the change in y and the change in x, then divide. What are the two differences?"
+    explanation: "Rise = 8 - 2 = 6, run = 3 - 1 = 2, slope = 6 / 2 = 3."
+  - id: lin-4
+    skill: alg_linear_functions
+    difficulty: 3
+    type: numeric
+    prompt: "A line has slope 2 and passes through (1, 5). What is its y-intercept b?"
+    answer: "3"
+    hints:
+      - "Write y = mx + b with the slope you know. Which values of x and y can you plug in?"
+      - "Substitute the point into the equation and solve the resulting one-step equation for b."
+    explanation: "5 = 2 * 1 + b, so b = 5 - 2 = 3."
+
+  # ================================================================= alg_systems
+  - id: sys-1
+    skill: alg_systems
+    difficulty: 1
+    type: numeric
+    prompt: "Solve the system x + y = 10 and x - y = 2. What is x?"
+    answer: "6"
+    hints:
+      - "What happens to y if you add the two equations together?"
+      - "After adding, you get an equation in x only. What is 2x equal to?"
+    explanation: "Adding gives 2x = 12, so x = 6 (and y = 4)."
+  - id: sys-2
+    skill: alg_systems
+    difficulty: 2
+    type: numeric
+    prompt: "Solve the system y = 2x and x + y = 12. What is y?"
+    answer: "8"
+    hints:
+      - "One equation already tells you y in terms of x. Can you substitute it into the other?"
+      - "Substituting gives an equation with only x. Solve it, then use y = 2x to find y."
+    explanation: "x + 2x = 12, so 3x = 12 and x = 4; then y = 2 * 4 = 8."
+  - id: sys-3
+    skill: alg_systems
+    difficulty: 2
+    type: numeric
+    prompt: "Solve the system 2x + y = 7 and x - y = 2. What is x?"
+    answer: "3"
+    hints:
+      - "The y-terms have opposite signs. Which operation on the two equations eliminates y?"
+      - "Add the equations to get a single equation in x. What coefficient does x have?"
+    explanation: "Adding gives 3x = 9, so x = 3 (and y = 1)."
+  - id: sys-4
+    skill: alg_systems
+    difficulty: 3
+    type: numeric
+    prompt: "Solve the system 3x + 4y = 25 and x + 4y = 15. What is y?"
+    answer: "2.5"
+    tol: 0.001
+    hints:
+      - "Both equations share the same y-term. What happens if you subtract one equation from the other?"
+      - "First find x from the difference, then substitute it back into the simpler equation."
+    explanation: "Subtracting gives 2x = 10, so x = 5; then 5 + 4y = 15, 4y = 10, y = 2.5."
+
+  # ================================================================ py_variables
+  - id: var-1
+    skill: py_variables
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      x = 5
+      x = x + 3
+      print(x)
+    answer: "8"
+    hints:
+      - "On the second line, which value of x is used on the right-hand side?"
+      - "The right side is evaluated first with the old value, then stored back into x. What is the new value?"
+    explanation: "x starts at 5; x + 3 evaluates to 8 and is stored back into x, so it prints 8."
+  - id: var-2
+    skill: py_variables
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      a = 2
+      b = a
+      a = 7
+      print(b)
+    answer: "2"
+    hints:
+      - "When b = a runs, does b get a link to the name a, or the value a refers to at that moment?"
+      - "Reassigning a afterwards rebinds the name a only. Does that change what b refers to?"
+    explanation: "b is bound to the value 2; rebinding a to 7 does not affect b, so it prints 2."
+  - id: var-3
+    skill: py_variables
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      x, y = 3, 9
+      x, y = y, x
+      print(x)
+    answer: "9"
+    hints:
+      - "In tuple assignment, is the right-hand side fully evaluated before anything is assigned?"
+      - "The right side builds the tuple (y, x) using the old values. Which old value lands in x?"
+    explanation: "The right side becomes (9, 3) before assignment, so x becomes 9."
+  - id: var-4
+    skill: py_variables
+    difficulty: 3
+    type: code
+    prompt: "Write a function swap(pair) that takes a 2-tuple (a, b) and returns the tuple (b, a)."
+    answer: |
+      def swap(pair):
+          first, second = pair
+          return (second, first)
+    entrypoint: swap
+    tests:
+      - "swap((1, 2)) == (2, 1)"
+      - "swap(('a', 'b')) == ('b', 'a')"
+      - "swap((0, 0)) == (0, 0)"
+    hints:
+      - "How can you pull the two elements out of the tuple into separate names in one line?"
+      - "After unpacking into two names, build a new tuple with the names in the opposite order."
+    explanation: "Unpack with first, second = pair and return (second, first)."
+
+  # =============================================================== py_arithmetic
+  - id: ari-1
+    skill: py_arithmetic
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      print(17 // 5)
+    answer: "3"
+    hints:
+      - "What is the difference between / and // in Python?"
+      - "Floor division keeps only the whole number part of the quotient. How many whole fives fit in 17?"
+    explanation: "17 // 5 is floor division: 17 / 5 = 3.4, floored to 3."
+  - id: ari-2
+    skill: py_arithmetic
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      print(17 % 5)
+    answer: "2"
+    hints:
+      - "What does the % operator compute for integers?"
+      - "How many whole fives fit in 17, and what is left over after removing them?"
+    explanation: "17 = 3 * 5 + 2, so the remainder 17 % 5 is 2."
+  - id: ari-3
+    skill: py_arithmetic
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      print(2 ** 3 ** 2)
+    answer: "512"
+    hints:
+      - "Is ** evaluated left-to-right or right-to-left when chained?"
+      - "Exponentiation is right-associative, so evaluate the rightmost power first. What is 3 ** 2?"
+    explanation: "Right-associative: 3 ** 2 = 9, then 2 ** 9 = 512."
+  - id: ari-4
+    skill: py_arithmetic
+    difficulty: 3
+    type: code
+    prompt: "Write a function is_even(n) that returns True if the integer n is even and False otherwise."
+    answer: |
+      def is_even(n):
+          return n % 2 == 0
+    entrypoint: is_even
+    tests:
+      - "is_even(4) is True"
+      - "is_even(7) is False"
+      - "is_even(0) is True"
+      - "is_even(-3) is False"
+    hints:
+      - "Which arithmetic operator tells you what is left over after dividing?"
+      - "What remainder does an even number leave when divided by two? Compare against that."
+    explanation: "An even number has remainder zero when divided by two: return n % 2 == 0."
+
+  # ================================================================= py_strings
+  - id: str-1
+    skill: py_strings
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      s = 'python'
+      print(s[0])
+    answer: "p"
+    hints:
+      - "Does Python start counting string positions at 0 or at 1?"
+      - "Index 0 refers to which character position in the word?"
+    explanation: "Indexing starts at 0, so s[0] is the first character, 'p'."
+  - id: str-2
+    skill: py_strings
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      print(len('hello world'))
+    answer: "11"
+    hints:
+      - "Does len() count the space between the words?"
+      - "Count the letters of each word, then add the characters between them."
+    explanation: "'hello' (5) + ' ' (1) + 'world' (5) = 11 characters."
+  - id: str-3
+    skill: py_strings
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      s = 'tutor'
+      print(s[::-1])
+    answer: "rotut"
+    hints:
+      - "What do the three parts of a slice start:stop:step mean?"
+      - "A step of -1 walks through the string from the end towards the start. Read the word backwards."
+    explanation: "s[::-1] reverses the string, giving 'rotut'."
+  - id: str-4
+    skill: py_strings
+    difficulty: 3
+    type: code
+    prompt: "Write a function shout(s) that returns s in upper case followed by an exclamation mark, e.g. shout('hi') -> 'HI!'."
+    answer: |
+      def shout(s):
+          return s.upper() + '!'
+    entrypoint: shout
+    tests:
+      - "shout('hi') == 'HI!'"
+      - "shout('Socratic') == 'SOCRATIC!'"
+      - "shout('') == '!'"
+    hints:
+      - "Is there a string method that converts every letter to capitals?"
+      - "Once you have the capitalised text, which operator joins two strings together?"
+    explanation: "Use the upper() method and concatenate: s.upper() + '!'."
+
+  # ================================================================ py_booleans
+  - id: bool-1
+    skill: py_booleans
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      print(3 > 2 and 2 > 5)
+    answer: "False"
+    hints:
+      - "Evaluate each comparison on its own. What does each side of the 'and' give?"
+      - "For 'and' to be truthy, how many of its operands must be truthy?"
+    explanation: "3 > 2 is True but 2 > 5 is False; True and False is False."
+  - id: bool-2
+    skill: py_booleans
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      print(10 != 3)
+    answer: "True"
+    hints:
+      - "What question does the != operator ask about its two operands?"
+      - "Are ten and three the same number?"
+    explanation: "!= means 'not equal'; 10 and 3 differ, so the result is True."
+  - id: bool-3
+    skill: py_booleans
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      print(0 or 'tutor')
+    answer: "tutor"
+    hints:
+      - "Does 'or' always return a boolean, or does it return one of its operands?"
+      - "Is 0 truthy or falsy? If the left side is falsy, what does 'or' hand back?"
+    explanation: "0 is falsy, so 'or' returns its right operand, the string 'tutor'."
+  - id: bool-4
+    skill: py_booleans
+    difficulty: 3
+    type: exact
+    prompt: |
+      What does this print?
+      print(bool('') or bool([0]))
+    answer: "True"
+    hints:
+      - "Is an empty string truthy or falsy? What about a list that contains one element?"
+      - "Does the truthiness of a list depend on its contents or only on whether it is empty?"
+    explanation: "bool('') is False; [0] is a non-empty list so bool([0]) is True; False or True is True."
+
+  # ============================================================ py_conditionals
+  - id: cond-1
+    skill: py_conditionals
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      x = 7
+      if x > 5:
+          print('big')
+      else:
+          print('small')
+    answer: "big"
+    hints:
+      - "Evaluate the condition with the current value of x. Is it truthy?"
+      - "Only one branch of an if/else runs. Which one runs when the condition holds?"
+    explanation: "7 > 5 is True, so the if-branch runs and prints 'big'."
+  - id: cond-2
+    skill: py_conditionals
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      x = 15
+      if x % 3 == 0 and x % 5 == 0:
+          print('FizzBuzz')
+      elif x % 3 == 0:
+          print('Fizz')
+      else:
+          print(x)
+    answer: "FizzBuzz"
+    hints:
+      - "Is 15 divisible by 3? Is it divisible by 5?"
+      - "Conditions are tested top to bottom and the first true one wins. Which is the first condition that holds?"
+    explanation: "15 is divisible by both 3 and 5, so the first branch runs and prints 'FizzBuzz'."
+  - id: cond-3
+    skill: py_conditionals
+    difficulty: 2
+    type: code
+    prompt: "Write a function sign(n) that returns the string 'positive', 'negative' or 'zero' depending on n."
+    answer: |
+      def sign(n):
+          if n > 0:
+              return 'positive'
+          elif n < 0:
+              return 'negative'
+          return 'zero'
+    entrypoint: sign
+    tests:
+      - "sign(5) == 'positive'"
+      - "sign(-2) == 'negative'"
+      - "sign(0) == 'zero'"
+    hints:
+      - "How many distinct cases are there, and which comparison distinguishes each one?"
+      - "Use an if, an elif and a final fallback. Which case is left over after checking greater-than and less-than?"
+    explanation: "Check n > 0, then n < 0, and otherwise return 'zero'."
+  - id: cond-4
+    skill: py_conditionals
+    difficulty: 3
+    type: code
+    prompt: "Write a function grade(score) that returns 'A' for score >= 90, 'B' for >= 80, 'C' for >= 70, and 'F' otherwise."
+    answer: |
+      def grade(score):
+          if score >= 90:
+              return 'A'
+          if score >= 80:
+              return 'B'
+          if score >= 70:
+              return 'C'
+          return 'F'
+    entrypoint: grade
+    tests:
+      - "grade(95) == 'A'"
+      - "grade(90) == 'A'"
+      - "grade(85) == 'B'"
+      - "grade(70) == 'C'"
+      - "grade(12) == 'F'"
+    hints:
+      - "If you test the thresholds, does the order in which you check them matter?"
+      - "Check the highest threshold first and work downwards, returning as soon as one matches."
+    explanation: "Test >= 90, then >= 80, then >= 70 in that order, falling back to 'F'."
+
+  # =================================================================== py_lists
+  - id: list-1
+    skill: py_lists
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      nums = [4, 8, 15]
+      print(nums[-1])
+    answer: "15"
+    hints:
+      - "What does a negative index count from?"
+      - "Index -1 refers to which position in the list?"
+    explanation: "Negative indices count from the end; nums[-1] is the last element, 15."
+  - id: list-2
+    skill: py_lists
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      nums = [1, 2, 3]
+      nums.append(10)
+      print(len(nums))
+    answer: "4"
+    hints:
+      - "Does append add one element or several?"
+      - "How many elements did the list have before append, and how many does append add?"
+    explanation: "The list had 3 elements; append adds one, so len is 4."
+  - id: list-3
+    skill: py_lists
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      nums = [5, 6, 7, 8, 9]
+      print(nums[1:3])
+    answer: "[6, 7]"
+    hints:
+      - "In a slice start:stop, is the stop index included or excluded?"
+      - "Which indices are covered by the slice? List the elements at those indices."
+    explanation: "nums[1:3] takes indices 1 and 2 (stop is excluded): [6, 7]."
+  - id: list-4
+    skill: py_lists
+    difficulty: 3
+    type: code
+    prompt: "Write a function last_two(items) that returns a list of the last two elements of items (assume len(items) >= 2)."
+    answer: |
+      def last_two(items):
+          return list(items[-2:])
+    entrypoint: last_two
+    tests:
+      - "last_two([1, 2, 3]) == [2, 3]"
+      - "last_two(['a', 'b']) == ['a', 'b']"
+      - "last_two([9, 8, 7, 6]) == [7, 6]"
+    hints:
+      - "How can a negative number help you refer to positions near the end of a list?"
+      - "A slice with a negative start and no stop runs to the end. What start value gives two elements?"
+    explanation: "items[-2:] slices from the second-to-last element to the end."
+
+  # ================================================================ py_functions
+  - id: func-1
+    skill: py_functions
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      def f(x):
+          return x * 2 + 1
+      print(f(5))
+    answer: "11"
+    hints:
+      - "When f(5) is called, what value does the parameter x take?"
+      - "Evaluate the return expression with that value, multiplication first."
+    explanation: "x = 5, so 5 * 2 + 1 = 11."
+  - id: func-2
+    skill: py_functions
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      def greet(name='friend'):
+          return 'hi ' + name
+      print(greet())
+    answer: "hi friend"
+    hints:
+      - "greet() is called with no arguments. What value does name get?"
+      - "Where in the function definition is the fallback value for a parameter specified?"
+    explanation: "With no argument, name uses its default, so the result is 'hi ' + 'friend'."
+  - id: func-3
+    skill: py_functions
+    difficulty: 2
+    type: code
+    prompt: "Write a function area(width, height) that returns the area of a rectangle."
+    answer: |
+      def area(width, height):
+          return width * height
+    entrypoint: area
+    tests:
+      - "area(3, 4) == 12"
+      - "area(0, 10) == 0"
+      - "area(2.5, 2) == 5.0"
+    hints:
+      - "What formula gives the area of a rectangle from its sides?"
+      - "Your function needs a return statement. Which operator combines the two parameters?"
+    explanation: "Return width * height."
+  - id: func-4
+    skill: py_functions
+    difficulty: 3
+    type: code
+    prompt: "Write a function apply_twice(f, x) that applies the function f to x two times, i.e. returns f(f(x))."
+    answer: |
+      def apply_twice(f, x):
+          return f(f(x))
+    entrypoint: apply_twice
+    tests:
+      - "apply_twice(lambda v: v + 3, 1) == 7"
+      - "apply_twice(lambda v: v * v, 3) == 81"
+      - "apply_twice(str.upper, 'ab') == 'AB'"
+    hints:
+      - "Functions are values in Python. If f is a parameter, how do you call it on x once?"
+      - "Take the result of the first call and feed it into f again."
+    explanation: "Call f once to get f(x), then call f on that result: return f(f(x))."
+
+  # ================================================================ py_for_loops
+  - id: loop-1
+    skill: py_for_loops
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      total = 0
+      for i in range(4):
+          total += i
+      print(total)
+    answer: "6"
+    hints:
+      - "Which values does range(4) produce? Does it include 4?"
+      - "Add up each value that i takes, starting from zero."
+    explanation: "range(4) yields 0, 1, 2, 3; their sum is 6."
+  - id: loop-2
+    skill: py_for_loops
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      count = 0
+      for ch in 'banana':
+          if ch == 'a':
+              count += 1
+      print(count)
+    answer: "3"
+    hints:
+      - "Iterating over a string visits each character. Which characters match the condition?"
+      - "Spell the word out letter by letter and tally the matches."
+    explanation: "'banana' contains the letter 'a' three times, so count ends at 3."
+  - id: loop-3
+    skill: py_for_loops
+    difficulty: 2
+    type: code
+    prompt: "Write a function total(nums) that returns the sum of a list of numbers using a for loop."
+    answer: |
+      def total(nums):
+          acc = 0
+          for value in nums:
+              acc += value
+          return acc
+    entrypoint: total
+    tests:
+      - "total([1, 2, 3]) == 6"
+      - "total([]) == 0"
+      - "total([-5, 5, 10]) == 10"
+    hints:
+      - "What variable do you need before the loop to keep a running result, and what should it start at?"
+      - "Inside the loop, update the running result with each element; after the loop, hand it back."
+    explanation: "Initialise an accumulator to 0, add each element in the loop, and return the accumulator."
+  - id: loop-4
+    skill: py_for_loops
+    difficulty: 3
+    type: code
+    prompt: "Write a function count_vowels(s) that returns how many characters of s are vowels (a, e, i, o, u; case-insensitive)."
+    answer: |
+      def count_vowels(s):
+          n = 0
+          for ch in s.lower():
+              if ch in 'aeiou':
+                  n += 1
+          return n
+    entrypoint: count_vowels
+    tests:
+      - "count_vowels('banana') == 3"
+      - "count_vowels('SOCRATES') == 3"
+      - "count_vowels('xyz') == 0"
+      - "count_vowels('') == 0"
+    hints:
+      - "How can you make the check case-insensitive before comparing letters?"
+      - "Loop over the characters and use the 'in' operator to test membership in a string of vowels. What do you increment?"
+    explanation: "Lower-case the string, loop over characters, and increment a counter when ch in 'aeiou'."
+
+  # =================================================================== py_dicts
+  - id: dict-1
+    skill: py_dicts
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      ages = {'ana': 30, 'ben': 25}
+      print(ages['ben'])
+    answer: "25"
+    hints:
+      - "Square brackets on a dictionary look up a value by what?"
+      - "Find the key 'ben' in the dictionary literal. Which value is paired with it?"
+    explanation: "ages['ben'] returns the value stored under the key 'ben', which is 25."
+  - id: dict-2
+    skill: py_dicts
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      d = {'a': 1}
+      d['b'] = 5
+      print(len(d))
+    answer: "2"
+    hints:
+      - "Does assigning to a key that does not exist yet raise an error, or create the key?"
+      - "What does len() count for a dictionary: keys, or the sum of values?"
+    explanation: "d['b'] = 5 adds a new key, so the dictionary has two keys and len(d) is 2."
+  - id: dict-3
+    skill: py_dicts
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      d = {'x': 1}
+      print(d.get('y', 0))
+    answer: "0"
+    hints:
+      - "Is the key 'y' present in d?"
+      - "What does .get() return when the key is missing and a second argument is supplied?"
+    explanation: "'y' is missing, so .get returns the default value supplied, 0."
+  - id: dict-4
+    skill: py_dicts
+    difficulty: 3
+    type: code
+    prompt: "Write a function word_counts(words) that takes a list of strings and returns a dict mapping each word to how many times it appears."
+    answer: |
+      def word_counts(words):
+          counts = {}
+          for w in words:
+              counts[w] = counts.get(w, 0) + 1
+          return counts
+    entrypoint: word_counts
+    tests:
+      - "word_counts(['a', 'b', 'a']) == {'a': 2, 'b': 1}"
+      - "word_counts([]) == {}"
+      - "word_counts(['x']) == {'x': 1}"
+    hints:
+      - "Start with an empty dictionary. What should happen the first time you see a word versus later times?"
+      - "Is there a dictionary method that returns a default when the key is missing? Use it to increment a count."
+    explanation: "Loop over words and do counts[w] = counts.get(w, 0) + 1."
+
+  # =========================================================== py_comprehensions
+  - id: comp-1
+    skill: py_comprehensions
+    difficulty: 1
+    type: exact
+    prompt: |
+      What does this print?
+      print([x * x for x in range(4)])
+    answer: "[0, 1, 4, 9]"
+    hints:
+      - "Which values does x take, and what expression is computed for each one?"
+      - "Square each value produced by range(4) and collect the results in order."
+    explanation: "x takes 0, 1, 2, 3 and squares are 0, 1, 4, 9."
+  - id: comp-2
+    skill: py_comprehensions
+    difficulty: 2
+    type: exact
+    prompt: |
+      What does this print?
+      print([n for n in range(10) if n % 3 == 0])
+    answer: "[0, 3, 6, 9]"
+    hints:
+      - "What does the trailing if clause do to the values from range(10)?"
+      - "Which numbers below ten leave no remainder when divided by three? Keep them in order."
+    explanation: "Multiples of 3 in range(10) are 0, 3, 6, 9."
+  - id: comp-3
+    skill: py_comprehensions
+    difficulty: 2
+    type: code
+    prompt: "Using a list comprehension, write squares_of_evens(nums) that returns the squares of the even numbers in nums, in order."
+    answer: |
+      def squares_of_evens(nums):
+          return [n * n for n in nums if n % 2 == 0]
+    entrypoint: squares_of_evens
+    tests:
+      - "squares_of_evens([1, 2, 3, 4]) == [4, 16]"
+      - "squares_of_evens([]) == []"
+      - "squares_of_evens([5, 7]) == []"
+    hints:
+      - "A comprehension has an output expression, a for clause and an optional filter. What should each part be here?"
+      - "Filter with a remainder check, and make the output expression the square of the element."
+    explanation: "[n * n for n in nums if n % 2 == 0]."
+  - id: comp-4
+    skill: py_comprehensions
+    difficulty: 3
+    type: rubric
+    prompt: "In one or two sentences: when is a list comprehension preferable to an explicit for loop?"
+    answer: "When you are building a new list by transforming and/or filtering items from an iterable, a comprehension is more concise and readable; use a loop when the body has side effects or complex multi-step logic."
+    concepts:
+      - ["concise", "shorter", "readable", "readability", "clearer", "cleaner", "compact", "one line"]
+      - ["new list", "build a list", "create a list", "building a list", "creating a list", "produce a list", "construct"]
+      - ["transform", "filter", "map", "mapping", "each element", "each item", "apply"]
+    hints:
+      - "What does a comprehension always produce as its result?"
+      - "Think about simple cases where each output item comes from one input item, possibly with a condition. Why might one line be better than four there?"
+    explanation: "Use a comprehension when building a new list by mapping/filtering an iterable: it is concise and readable. Prefer a loop for side effects or complex logic."

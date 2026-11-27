@@ -1,0 +1,125 @@
+{
+  "seed": 7,
+  "skills": {
+    "alg_order_of_operations": {
+      "p_init": 0.438,
+      "p_learn": 0.299,
+      "p_slip": 0.151,
+      "p_guess": 0.13
+    },
+    "alg_negative_numbers": {
+      "p_init": 0.34,
+      "p_learn": 0.295,
+      "p_slip": 0.051,
+      "p_guess": 0.261
+    },
+    "py_variables": {
+      "p_init": 0.489,
+      "p_learn": 0.214,
+      "p_slip": 0.089,
+      "p_guess": 0.141
+    },
+    "alg_fractions": {
+      "p_init": 0.276,
+      "p_learn": 0.194,
+      "p_slip": 0.116,
+      "p_guess": 0.202
+    },
+    "alg_exponents": {
+      "p_init": 0.499,
+      "p_learn": 0.264,
+      "p_slip": 0.131,
+      "p_guess": 0.298
+    },
+    "alg_expressions": {
+      "p_init": 0.265,
+      "p_learn": 0.137,
+      "p_slip": 0.13,
+      "p_guess": 0.09
+    },
+    "py_arithmetic": {
+      "p_init": 0.211,
+      "p_learn": 0.208,
+      "p_slip": 0.111,
+      "p_guess": 0.282
+    },
+    "py_strings": {
+      "p_init": 0.389,
+      "p_learn": 0.208,
+      "p_slip": 0.115,
+      "p_guess": 0.134
+    },
+    "alg_distributive": {
+      "p_init": 0.154,
+      "p_learn": 0.128,
+      "p_slip": 0.14,
+      "p_guess": 0.124
+    },
+    "alg_one_step_equations": {
+      "p_init": 0.261,
+      "p_learn": 0.091,
+      "p_slip": 0.158,
+      "p_guess": 0.114
+    },
+    "py_booleans": {
+      "p_init": 0.23,
+      "p_learn": 0.266,
+      "p_slip": 0.116,
+      "p_guess": 0.266
+    },
+    "py_lists": {
+      "p_init": 0.342,
+      "p_learn": 0.238,
+      "p_slip": 0.062,
+      "p_guess": 0.199
+    },
+    "alg_two_step_equations": {
+      "p_init": 0.252,
+      "p_learn": 0.249,
+      "p_slip": 0.097,
+      "p_guess": 0.212
+    },
+    "py_conditionals": {
+      "p_init": 0.118,
+      "p_learn": 0.153,
+      "p_slip": 0.092,
+      "p_guess": 0.113
+    },
+    "py_dicts": {
+      "p_init": 0.345,
+      "p_learn": 0.151,
+      "p_slip": 0.177,
+      "p_guess": 0.21
+    },
+    "alg_linear_functions": {
+      "p_init": 0.232,
+      "p_learn": 0.188,
+      "p_slip": 0.138,
+      "p_guess": 0.113
+    },
+    "py_functions": {
+      "p_init": 0.182,
+      "p_learn": 0.108,
+      "p_slip": 0.102,
+      "p_guess": 0.101
+    },
+    "py_for_loops": {
+      "p_init": 0.34,
+      "p_learn": 0.103,
+      "p_slip": 0.137,
+      "p_guess": 0.146
+    },
+    "alg_systems": {
+      "p_init": 0.262,
+      "p_learn": 0.177,
+      "p_slip": 0.067,
+      "p_guess": 0.266
+    },
+    "py_comprehensions": {
+      "p_init": 0.283,
+      "p_learn": 0.226,
+      "p_slip": 0.124,
+      "p_guess": 0.112
+    }
+  }
+}
