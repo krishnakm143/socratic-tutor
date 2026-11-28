@@ -17,6 +17,8 @@ free-text answers.
 
 ---
 
+> **LLM providers:** set `GROQ_API_KEY` (free tier, `openai/gpt-oss-120b`, used first) or `ANTHROPIC_API_KEY` (Claude). `LLM_PROVIDER` picks one, `LLM_OFFLINE=1` forces offline. The Claude instructions below apply to either key.
+
 ## Why this matters
 
 Most "AI tutors" are chatbots that hand out answers. Learning research points the other way:
