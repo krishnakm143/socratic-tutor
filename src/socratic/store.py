@@ -141,6 +141,14 @@ class Store:
             ).fetchall()
         return [(r["skill_id"], bool(r["correct"])) for r in rows]
 
+    def attempt_log(self, learner_id: str) -> list[dict]:
+        with self._tx() as c:
+            rows = c.execute(
+                "SELECT session_id, skill_id, item_id, correct, hints_used, p_before, p_after FROM attempts"
+                " WHERE learner_id=? ORDER BY id", (learner_id,)
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     def seen_items(self, learner_id: str) -> set[str]:
         with self._tx() as c:
             rows = c.execute("SELECT DISTINCT item_id FROM attempts WHERE learner_id=?", (learner_id,)).fetchall()
