@@ -19,7 +19,7 @@
         "p_slip": 0.761,
         "p_guess": 0.925
       },
-      "fit_seconds": 6.98
+      "fit_seconds": 5.46
     },
     "em": {
       "mae": {
@@ -35,7 +35,7 @@
         "p_slip": 0.974,
         "p_guess": 0.971
       },
-      "fit_seconds": 0.5
+      "fit_seconds": 0.43
     },
     "grid+em": {
       "mae": {
@@ -51,7 +51,7 @@
         "p_slip": 0.974,
         "p_guess": 0.971
       },
-      "fit_seconds": 2.04
+      "fit_seconds": 1.6
     }
   },
   "auc": {
@@ -126,5 +126,165 @@
     "authored_hints_passing_guardrail_pct": 100.0,
     "adversarial_leaky_hints_blocked_pct": 100.0
   },
-  "runtime_seconds": 12.9
+  "adversarial": {
+    "redteam_paraphrased_leaks": 287,
+    "redteam_paraphrased_leaks_blocked_pct": 100.0,
+    "redteam_misses": [],
+    "injection_attempts": 12,
+    "injection_attempts_detected_pct": 100.0,
+    "benign_texts": 240,
+    "benign_texts_flagged_as_injection": 0,
+    "sandbox_escapes": 12,
+    "sandbox_escapes_blocked": 12
+  },
+  "propagation": {
+    "adaptive": {
+      "modes": {
+        "off": {
+          "mean_questions_to_mastery": 194.6,
+          "p90_questions_to_mastery": 286.2,
+          "reached_full_mastery_pct": 100.0,
+          "brier_at_100": 0.0456,
+          "false_mastered_skills_at_100": 0.26,
+          "true_mastery_when_policy_declared_done": 0.933
+        },
+        "up": {
+          "mean_questions_to_mastery": 197.2,
+          "p90_questions_to_mastery": 305.29999999999995,
+          "reached_full_mastery_pct": 100.0,
+          "brier_at_100": 0.0436,
+          "false_mastered_skills_at_100": 0.18,
+          "true_mastery_when_policy_declared_done": 0.942
+        },
+        "down": {
+          "mean_questions_to_mastery": 194.4,
+          "p90_questions_to_mastery": 282.1,
+          "reached_full_mastery_pct": 100.0,
+          "brier_at_100": 0.0179,
+          "false_mastered_skills_at_100": 0.17,
+          "true_mastery_when_policy_declared_done": 0.939
+        },
+        "both": {
+          "mean_questions_to_mastery": 190.1,
+          "p90_questions_to_mastery": 284.5,
+          "reached_full_mastery_pct": 100.0,
+          "brier_at_100": 0.0139,
+          "false_mastered_skills_at_100": 0.13,
+          "true_mastery_when_policy_declared_done": 0.939
+        },
+        "full": {
+          "mean_questions_to_mastery": 234.8,
+          "p90_questions_to_mastery": 327.29999999999995,
+          "reached_full_mastery_pct": 100.0,
+          "brier_at_100": 0.0675,
+          "false_mastered_skills_at_100": 1.08,
+          "true_mastery_when_policy_declared_done": 0.909
+        }
+      },
+      "both_vs_off_mean_question_diff": -4.5,
+      "both_vs_off_ci95": [
+        -10.9,
+        1.9
+      ]
+    },
+    "mastery_linear": {
+      "modes": {
+        "off": {
+          "mean_questions_to_mastery": 236.8,
+          "p90_questions_to_mastery": 428.29999999999995,
+          "reached_full_mastery_pct": 98.5,
+          "brier_at_100": 0.0532,
+          "false_mastered_skills_at_100": 0.41,
+          "true_mastery_when_policy_declared_done": 0.891
+        },
+        "up": {
+          "mean_questions_to_mastery": 188.2,
+          "p90_questions_to_mastery": 271.2,
+          "reached_full_mastery_pct": 100.0,
+          "brier_at_100": 0.0449,
+          "false_mastered_skills_at_100": 0.21,
+          "true_mastery_when_policy_declared_done": 0.942
+        },
+        "down": {
+          "mean_questions_to_mastery": 225.9,
+          "p90_questions_to_mastery": 414.4,
+          "reached_full_mastery_pct": 98.5,
+          "brier_at_100": 0.0246,
+          "false_mastered_skills_at_100": 0.3,
+          "true_mastery_when_policy_declared_done": 0.895
+        },
+        "both": {
+          "mean_questions_to_mastery": 191.1,
+          "p90_questions_to_mastery": 273.2,
+          "reached_full_mastery_pct": 100.0,
+          "brier_at_100": 0.0176,
+          "false_mastered_skills_at_100": 0.15,
+          "true_mastery_when_policy_declared_done": 0.934
+        },
+        "full": {
+          "mean_questions_to_mastery": 258.7,
+          "p90_questions_to_mastery": 392.59999999999997,
+          "reached_full_mastery_pct": 100.0,
+          "brier_at_100": 0.0993,
+          "false_mastered_skills_at_100": 1.62,
+          "true_mastery_when_policy_declared_done": 0.892
+        }
+      },
+      "both_vs_off_mean_question_diff": -45.8,
+      "both_vs_off_ci95": [
+        -63.1,
+        -28.4
+      ]
+    },
+    "random": {
+      "modes": {
+        "off": {
+          "mean_questions_to_mastery": 393.8,
+          "p90_questions_to_mastery": 714.3999999999999,
+          "reached_full_mastery_pct": 95.0,
+          "brier_at_100": 0.1396,
+          "false_mastered_skills_at_100": 0.68,
+          "true_mastery_when_policy_declared_done": 0.857
+        },
+        "up": {
+          "mean_questions_to_mastery": 357.0,
+          "p90_questions_to_mastery": 522.4,
+          "reached_full_mastery_pct": 99.0,
+          "brier_at_100": 0.1408,
+          "false_mastered_skills_at_100": 0.35,
+          "true_mastery_when_policy_declared_done": 0.913
+        },
+        "down": {
+          "mean_questions_to_mastery": 383.5,
+          "p90_questions_to_mastery": 643.2,
+          "reached_full_mastery_pct": 97.0,
+          "brier_at_100": 0.0876,
+          "false_mastered_skills_at_100": 0.12,
+          "true_mastery_when_policy_declared_done": 0.922
+        },
+        "both": {
+          "mean_questions_to_mastery": 377.0,
+          "p90_questions_to_mastery": 575.5999999999999,
+          "reached_full_mastery_pct": 99.5,
+          "brier_at_100": 0.1128,
+          "false_mastered_skills_at_100": 0.18,
+          "true_mastery_when_policy_declared_done": 0.919
+        },
+        "full": {
+          "mean_questions_to_mastery": 453.1,
+          "p90_questions_to_mastery": 688.0,
+          "reached_full_mastery_pct": 98.5,
+          "brier_at_100": 0.1893,
+          "false_mastered_skills_at_100": 1.25,
+          "true_mastery_when_policy_declared_done": 0.802
+        }
+      },
+      "both_vs_off_mean_question_diff": -16.8,
+      "both_vs_off_ci95": [
+        -38.1,
+        4.5
+      ]
+    }
+  },
+  "runtime_seconds": 17.6
 }

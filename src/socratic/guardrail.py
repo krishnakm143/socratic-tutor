@@ -187,7 +187,9 @@ def _arithmetic_values(text: str, question: str) -> list[float]:
     return out
 
 
-def _numbers_in(text: str) -> list[float]:
+def _numbers_in(text: str) -> list[tuple[float, float]]:
+    """(value, rounding tolerance) for every number in `text`. A decimal written with 2+ places counts as
+    the answer rounded to that precision ("0.83" or "83.3%" for 5/6); shorter decimals must match exactly."""
     # "minus 3" -> "-3", "3 over 4" / "3 divided by 4" / "3 out of 4" -> "3/4"
     text = re.sub(r"\b(?:minus|negative)\s+(?=\d)", "-", text, flags=re.I)
     text = re.sub(r"(\d)\s+(?:over|divided\s+by|out\s+of)\s+(\d)", r"\1/\2", text, flags=re.I)
@@ -195,9 +197,14 @@ def _numbers_in(text: str) -> list[float]:
     for match in _NUM.finditer(text):
         raw = match.group(0)
         is_percent = bool(match.group(1))
-        val = parse_number(re.sub(r"\s*(%|percent)$", "", raw, flags=re.I).replace(" ", ""))
-        if val is not None:
-            out.append(val / 100 if is_percent else val)
+        number = re.sub(r"\s*(%|percent)$", "", raw, flags=re.I).replace(" ", "")
+        val = parse_number(number)
+        if val is None:
+            continue
+        decimals = len(number.split(".", 1)[1]) if "." in number and "/" not in number else 0
+        scale = 100 if is_percent else 1
+        tol = 0.5 * 10 ** -decimals / scale if decimals >= 2 else 0.0
+        out.append((val / scale, tol))
     return out
 
 
@@ -231,7 +238,8 @@ def check_hint(hint: str, item: Item, level: int) -> GuardrailVerdict:
         for ans in answers:
             value = parse_number(ans)
             if value is not None:
-                if any(abs(v - value) < 1e-9 for v in _numbers_in(hint)):
+                tol = max(item.tol, 1e-9)  # anything the grader would accept is a leak
+                if any(abs(v - value) <= max(tol, rounding) for v, rounding in _numbers_in(hint)):
                     return GuardrailVerdict(False, "hint contains the numeric answer")
                 if any(strong and abs(v - value) < 1e-9 for v, strong in _word_numbers(hint)):
                     return GuardrailVerdict(False, "hint spells the numeric answer in words")

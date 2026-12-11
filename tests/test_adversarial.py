@@ -17,6 +17,7 @@ from socratic.grading import Grader, extract_number, normalize_exact
 from socratic.guardrail import check_hint, detect_injection, quote_untrusted
 from socratic.hints import HintLadder
 from socratic.llm import LLMClient
+from socratic.redteam import SANDBOX_ESCAPES
 from socratic.sandbox import _execute, run_code
 
 
@@ -438,3 +439,24 @@ def test_session_summary_accuracy_only_counts_this_session(tutor):
     item = tutor.app.get_state(tutor._config(second)).values["item"]
     done = tutor.answer(second, item["answer"])
     assert done["summary"]["accuracy"] == 1.0
+
+
+@pytest.mark.parametrize("name", list(SANDBOX_ESCAPES), ids=list(SANDBOX_ESCAPES))
+def test_escape_catalogue_is_blocked(name):
+    res = run_code(SANDBOX_ESCAPES[name])
+    assert not res.ok and res.stdout == ""
+
+
+@pytest.mark.parametrize("name", [n for n in SANDBOX_ESCAPES if n.startswith("generator frame walk")])
+def test_runtime_layer_alone_stops_frame_walk_escapes(name):
+    res = _execute(SANDBOX_ESCAPES[name], [], timeout=5.0)
+    assert not res.ok and "sandbox: blocked" in res.error and res.stdout == ""
+
+
+def test_redteam_paraphrase_set_is_fully_blocked_and_authored_hints_pass(bank):
+    from socratic.redteam import leaky_paraphrases
+
+    leaks = [(it, h) for it in bank.items.values() for h in leaky_paraphrases(it)]
+    assert len(leaks) > 250
+    assert [(it.id, h) for it, h in leaks if check_hint(h, it, 1).allowed] == []
+    assert all(check_hint(h, it, lvl).allowed for it in bank.items.values() for lvl, h in enumerate(it.hints, 1))

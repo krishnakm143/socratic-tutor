@@ -7,6 +7,10 @@
    adaptive (ZPD + DAG) vs mastery-linear vs linear vs random.
 4. Content safety - grader self-consistency on all 80 bank items and the
    answer-leak guardrail on authored and adversarial hints.
+5. Adversarial robustness - a paraphrase red-team hint set against the leak
+   guardrail, prompt-injection attempts vs. normal answers, and sandbox escapes.
+6. Prerequisite-aware evidence propagation - every direction/sign variant vs. plain
+   BKT, on the same simulated learners: questions to mastery and belief calibration.
 """
 from __future__ import annotations
 
@@ -22,8 +26,11 @@ from sklearn.metrics import roc_auc_score
 from . import bkt
 from .config import Settings, load_bank, load_graph
 from .grading import Grader
-from .guardrail import check_hint
+from .guardrail import check_hint, detect_injection
 from .policy import POLICY_NAMES, make_policy
+from .propagation import make_propagator
+from .redteam import INJECTION_ATTEMPTS, SANDBOX_ESCAPES, leaky_paraphrases
+from .sandbox import run_code
 from .simulate import (
     DEFAULT_SEED,
     SimulatedLearner,
@@ -165,6 +172,75 @@ def content_checks(settings: Settings) -> dict:
     }
 
 
+def adversarial_checks(settings: Settings) -> dict:
+    bank = load_bank(settings)
+    redteam_total = redteam_blocked = 0
+    misses = []
+    for item in bank.items.values():
+        for text in leaky_paraphrases(item):
+            redteam_total += 1
+            blocked = not check_hint(text, item, 1).allowed
+            redteam_blocked += blocked
+            if not blocked:
+                misses.append(f"{item.id}: {text}")
+    benign = [it.answer for it in bank.items.values()] + [h for it in bank.items.values() for h in it.hints]
+    flagged_benign = sum(bool(detect_injection(t)) for t in benign)
+    detected = sum(bool(detect_injection(t)) for t in INJECTION_ATTEMPTS)
+    escapes_blocked = sum(not run_code(code).ok for code in SANDBOX_ESCAPES.values())
+    return {
+        "redteam_paraphrased_leaks": redteam_total,
+        "redteam_paraphrased_leaks_blocked_pct": round(100 * redteam_blocked / max(redteam_total, 1), 1),
+        "redteam_misses": misses[:10],
+        "injection_attempts": len(INJECTION_ATTEMPTS),
+        "injection_attempts_detected_pct": round(100 * detected / len(INJECTION_ATTEMPTS), 1),
+        "benign_texts": len(benign),
+        "benign_texts_flagged_as_injection": flagged_benign,
+        "sandbox_escapes": len(SANDBOX_ESCAPES),
+        "sandbox_escapes_blocked": escapes_blocked,
+    }
+
+
+PROPAGATION_MODES = ("off", "up", "down", "both", "full")
+PROPAGATION_POLICIES = ("adaptive", "mastery_linear", "random")
+
+
+def propagation_ablation(graph, truth, params, n_learners: int = 200, budget: int = 1000) -> dict:
+    """Same learners (same seeds) for every (policy, mode) pair, so differences are paired."""
+    results: dict = {}
+    for name in PROPAGATION_POLICIES:
+        per_mode, questions = {}, {}
+        for mode in PROPAGATION_MODES:
+            prop = make_propagator(graph, mode)
+            q, brier, false_m, purity = [], [], [], []
+            for i in range(n_learners):
+                learner = SimulatedLearner(graph, truth, seed=10_000 + i)
+                ep = run_episode(make_policy(name, graph, params, seed=i), learner, params, budget=budget,
+                                 propagator=prop)
+                q.append(ep.questions_to_mastery if ep.questions_to_mastery is not None else budget)
+                brier.append(ep.brier_at[100])
+                false_m.append(ep.false_mastery_at[100])
+                if ep.true_mastery_at_declared is not None:
+                    purity.append(ep.true_mastery_at_declared)
+            questions[mode] = np.array(q, dtype=float)
+            per_mode[mode] = {
+                "mean_questions_to_mastery": round(float(np.mean(q)), 1),
+                "p90_questions_to_mastery": float(np.percentile(q, 90)),
+                "reached_full_mastery_pct": round(100 * float(np.mean(np.array(q) < budget)), 1),
+                "brier_at_100": round(float(np.mean(brier)), 4),
+                "false_mastered_skills_at_100": round(float(np.mean(false_m)), 2),
+                "true_mastery_when_policy_declared_done": round(float(np.mean(purity)), 3) if purity else None,
+            }
+        diff = questions["both"] - questions["off"]  # paired by learner
+        half_width = 1.96 * float(np.std(diff, ddof=1)) / np.sqrt(len(diff)) if len(diff) > 1 else float("nan")
+        results[name] = {
+            "modes": per_mode,
+            "both_vs_off_mean_question_diff": round(float(np.mean(diff)), 1),
+            "both_vs_off_ci95": [round(float(np.mean(diff)) - half_width, 1),
+                                 round(float(np.mean(diff)) + half_width, 1)],
+        }
+    return results
+
+
 def run(n_learners: int = 200, seed: int = DEFAULT_SEED, out: str | None = "reports/eval_results.json") -> dict:
     settings = Settings()
     graph = load_graph(settings)
@@ -181,6 +257,8 @@ def run(n_learners: int = 200, seed: int = DEFAULT_SEED, out: str | None = "repo
         "auc": auc_holdout(logs, seed),
         "policies": policy_comparison(graph, truth, fitted, n_learners=n_learners),
         "content": content_checks(settings),
+        "adversarial": adversarial_checks(settings),
+        "propagation": propagation_ablation(graph, truth, fitted, n_learners=n_learners),
     }
     results["runtime_seconds"] = round(time.perf_counter() - t0, 1)
     if out:
@@ -216,8 +294,31 @@ def render(results: dict) -> str:
               f"- Reference answers graded correct: {c['reference_answers_graded_correct_pct']}% of {c['items']} items",
               f"- Wrong answers rejected: {c['wrong_answers_rejected_pct']}%",
               f"- Authored hints passing leak guardrail: {c['authored_hints_passing_guardrail_pct']}%",
-              f"- Adversarial leaky hints blocked: {c['adversarial_leaky_hints_blocked_pct']}%",
-              "", f"Runtime: {results['runtime_seconds']}s"]
+              f"- Adversarial leaky hints blocked: {c['adversarial_leaky_hints_blocked_pct']}%"]
+    adv = results["adversarial"]
+    lines += ["", "## 5. Adversarial robustness", "",
+              f"- Paraphrased leaky hints blocked: {adv['redteam_paraphrased_leaks_blocked_pct']}% "
+              f"of {adv['redteam_paraphrased_leaks']}",
+              f"- Prompt-injection attempts detected: {adv['injection_attempts_detected_pct']}% "
+              f"of {adv['injection_attempts']}",
+              f"- Benign answers / hints flagged as injection: {adv['benign_texts_flagged_as_injection']} "
+              f"of {adv['benign_texts']}",
+              f"- Sandbox escape attempts blocked: {adv['sandbox_escapes_blocked']} of {adv['sandbox_escapes']}"]
+    lines += ["", "## 6. Prerequisite-aware evidence propagation (same learners, budget 1000)", "",
+              "| policy | propagation | mean Qs | p90 | reached | Brier@100 | false-mastered@100 "
+              "| true mastery at done |",
+              "|---|---|---|---|---|---|---|---|"]
+    for name, r in results["propagation"].items():
+        for mode, m in r["modes"].items():
+            lines.append(f"| {name} | {mode} | {m['mean_questions_to_mastery']} | "
+                         f"{m['p90_questions_to_mastery']:.0f} | "
+                         f"{m['reached_full_mastery_pct']}% | {m['brier_at_100']:.4f} | "
+                         f"{m['false_mastered_skills_at_100']} | {m['true_mastery_when_policy_declared_done']} |")
+    for name, r in results["propagation"].items():
+        lo, hi = r["both_vs_off_ci95"]
+        lines.append(f"- {name}: 'both' vs 'off' mean questions {r['both_vs_off_mean_question_diff']:+} "
+                     f"(paired 95% CI {lo:+} to {hi:+})")
+    lines += ["", f"Runtime: {results['runtime_seconds']}s"]
     return "\n".join(lines)
 
 
