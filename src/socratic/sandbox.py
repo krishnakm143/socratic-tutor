@@ -3,12 +3,19 @@
 Defence in depth, three layers:
 
 1. Static AST policy: no imports, no class definitions, no dunder names or
-   attributes, and no access to introspection / I/O builtins (eval, exec, open,
-   getattr, ...). Rejected before anything runs.
+   attributes, no frame / code / traceback introspection attributes (``gi_frame``,
+   ``f_back``, ``f_globals``, ``tb_frame``, ...), and no access to introspection /
+   I/O builtins (eval, exec, open, getattr, ...). Rejected before anything runs.
 2. Isolated subprocess: ``python -I -S`` (no site-packages, no env vars, no cwd
    on sys.path) with a whitelisted ``__builtins__`` dict, CPU-time, memory and
    file-size rlimits (POSIX), and a wall-clock timeout.
-3. Output contract: the child reports a single JSON line; stdout produced by
+3. Runtime audit hook (PEP 578) in the child, installed after setup and before the
+   learner's code runs: every audited operation except executing the
+   pre-compiled code is refused (``open``, ``os.*``, ``subprocess.*``, ``socket.*``,
+   ``import``, frame access via ``object.__getattr__``, ...). This is what stops a
+   frame-walking escape that slipped past the static policy, e.g.
+   ``gen.gi_frame.f_back.f_globals[...]``.
+4. Output contract: the child reports a single JSON line; stdout produced by
    the learner's code is captured separately and truncated.
 
 This is appropriate for a tutoring product's grading of short exercises. It is
@@ -32,6 +39,16 @@ BANNED_NAMES = frozenset(
         "vars", "getattr", "setattr", "delattr", "hasattr", "dir", "help", "breakpoint",
         "exit", "quit", "memoryview", "type", "object", "super", "classmethod",
         "staticmethod", "property",
+    }
+)
+# Attributes that expose interpreter internals (frames, code objects, globals). With any of these a
+# generator or traceback can walk up into the sandbox harness and reach real builtins.
+BANNED_ATTRS = frozenset(
+    {
+        "gi_frame", "gi_code", "gi_yieldfrom", "gi_suspended", "cr_frame", "cr_code", "cr_await", "cr_origin",
+        "ag_frame", "ag_code", "ag_await", "f_back", "f_globals", "f_locals", "f_builtins", "f_code", "f_trace",
+        "f_lineno", "f_lasti", "tb_frame", "tb_next", "tb_lasti", "tb_lineno", "func_globals", "func_code",
+        "co_code", "co_consts", "co_names", "mro", "with_traceback", "format_map",
     }
 )
 
@@ -58,21 +75,39 @@ sys.stdout = buf
 result = {"ok": True, "error": None, "tests": []}
 ns = {"__builtins__": SAFE, "__name__": "learner"}
 try:
-    exec(compile(payload["code"], "<learner>", "exec"), ns)
+    code_obj = compile(payload["code"], "<learner>", "exec")
+    test_objs = [(t, compile(t, "<test>", "eval")) for t in payload["tests"]]
 except BaseException as exc:
+    code_obj, test_objs = None, []
     result["ok"] = False
     result["error"] = type(exc).__name__ + ": " + str(exc)[:200]
+_dumps, _write = json.dumps, real_stdout.write
+
+def _guard(event, args):
+    # Everything is compiled already, so the only audited operation learner code needs is "exec" of
+    # those code objects. Anything else (open, os.*, subprocess.*, socket.*, import, frame access via
+    # object.__getattr__, ...) means an escape attempt.
+    if event != "exec":
+        raise RuntimeError("sandbox: blocked " + event)
+
+sys.addaudithook(_guard)
 if result["ok"]:
-    for expr in payload["tests"]:
+    try:
+        exec(code_obj, ns)
+    except BaseException as exc:
+        result["ok"] = False
+        result["error"] = type(exc).__name__ + ": " + str(exc)[:200]
+if result["ok"]:
+    for expr, obj in test_objs:
         try:
-            passed = bool(eval(expr, ns))
+            passed = bool(eval(obj, ns))
             result["tests"].append({"test": expr, "passed": passed, "error": None})
         except BaseException as exc:
             result["tests"].append({"test": expr, "passed": False,
                                     "error": type(exc).__name__ + ": " + str(exc)[:200]})
 sys.stdout = real_stdout
 result["stdout"] = buf.getvalue()[:2000]
-real_stdout.write(json.dumps(result))
+_write(_dumps(result))
 """
 
 
@@ -99,12 +134,16 @@ class SandboxResult:
 
 def check_code(code: str) -> None:
     """Static policy check. Raises UnsafeCodeError with a learner-readable reason."""
+    if not isinstance(code, str):
+        raise UnsafeCodeError(f"code must be text, got {type(code).__name__}")
     if len(code) > MAX_CODE_CHARS:
         raise UnsafeCodeError(f"code is longer than {MAX_CODE_CHARS} characters")
     try:
         tree = ast.parse(code)
     except SyntaxError as exc:
         raise UnsafeCodeError(f"syntax error: {exc.msg} (line {exc.lineno})") from exc
+    except (ValueError, MemoryError, RecursionError) as exc:  # null bytes, lone surrogates, deep nesting
+        raise UnsafeCodeError(f"code could not be parsed ({type(exc).__name__})") from exc
     for node in ast.walk(tree):
         if isinstance(node, ast.Import | ast.ImportFrom):
             raise UnsafeCodeError("imports are not allowed in exercises")
@@ -116,6 +155,8 @@ def check_code(code: str) -> None:
             raise UnsafeCodeError(f"use of {node.id!r} is not allowed")
         if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
             raise UnsafeCodeError(f"access to private attribute {node.attr!r} is not allowed")
+        if isinstance(node, ast.Attribute) and node.attr in BANNED_ATTRS:
+            raise UnsafeCodeError(f"access to interpreter internals ({node.attr!r}) is not allowed")
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and "__" in node.value:
             raise UnsafeCodeError("dunder strings are not allowed")
 
@@ -129,6 +170,12 @@ def run_code(code: str, tests: list[str] | None = None, timeout: float = DEFAULT
             check_code(t)
     except UnsafeCodeError as exc:
         return SandboxResult(ok=False, error=f"rejected: {exc}")
+    return _execute(code, tests, timeout)
+
+
+def _execute(code: str, tests: list[str], timeout: float) -> SandboxResult:
+    """Run already-checked code in the child process. Private: callers must go through `run_code`
+    (tests call it directly to prove the runtime layer holds even without the static policy)."""
     try:
         proc = subprocess.run(
             [sys.executable, "-I", "-S", "-c", _CHILD],
