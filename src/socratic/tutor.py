@@ -35,6 +35,7 @@ from .hints import MAX_LEVEL, HintLadder
 from .items import Item, ItemBank
 from .llm import LLMClient
 from .policy import MASTERY_THRESHOLD, POLICY_NAMES, make_policy
+from .propagation import EvidencePropagator, make_propagator
 from .questions import QuestionGenerator, difficulty_for
 from .skills import SkillGraph
 from .store import Store
@@ -97,6 +98,7 @@ class TutorDeps:
     generator: QuestionGenerator
     grader: Grader
     hints: HintLadder
+    propagator: EvidencePropagator | None = None
 
 
 def build_session_graph(deps: TutorDeps, checkpointer: Any | None = None):
@@ -154,20 +156,29 @@ def build_session_graph(deps: TutorDeps, checkpointer: Any | None = None):
             # BKT convention: only the first response to an item is evidence of knowledge.
             return {"last_update": {"skill_id": skill, "p_before": p_before, "p_after": p_before,
                                     "counted": False}}
-        p_after = bkt.update(p_before, correct, deps.params[skill])
+        posterior = bkt.posterior(p_before, correct, deps.params[skill])
+        p_after = posterior + (1 - posterior) * deps.params[skill].p_learn  # == bkt.update
+        mastery = {**state["mastery"], skill: p_after}
+        propagated: dict[str, float] = {}
+        if deps.propagator is not None:
+            propagated = deps.propagator.propagate(mastery, skill, p_before, posterior)
+            mastery.update(propagated)
         deps.store.set_mastery(state["learner_id"], skill, p_after, correct)
+        deps.store.set_beliefs(state["learner_id"], propagated)
         deps.store.log_attempt(
             session_id=state["session_id"], learner_id=state["learner_id"], skill_id=skill, item_id=item.id,
             answer=state.get("last_answer") or "", correct=correct, hints_used=state.get("hint_level", 0),
             p_before=p_before, p_after=p_after,
         )
         return {
-            "mastery": {**state["mastery"], skill: p_after},
+            "mastery": mastery,
             "history": [*state.get("history", []), (skill, correct)][-HISTORY_WINDOW:],
             "questions_answered": state.get("questions_answered", 0) + 1,
             "correct_answers": state.get("correct_answers", 0) + int(correct),
             "last_update": {"skill_id": skill, "p_before": round(p_before, 4), "p_after": round(p_after, 4),
-                            "counted": True, "mastered": p_after >= MASTERY_THRESHOLD},
+                            "counted": True, "mastered": p_after >= MASTERY_THRESHOLD,
+                            "propagated": {k: {"before": round(state["mastery"][k], 4), "after": round(v, 4)}
+                                           for k, v in sorted(propagated.items())}},
         }
 
     def hint(state: SessionState) -> dict:
@@ -252,6 +263,7 @@ class Tutor:
             generator=QuestionGenerator(bank, graph, self.llm, use_llm=self.settings.use_llm_questions),
             grader=Grader(self.llm),
             hints=HintLadder(self.llm),
+            propagator=make_propagator(graph, self.settings.propagation),
         )
         self.checkpointer, self.checkpointer_kind = make_checkpointer(self.settings.checkpoint_path)
         self.app = build_session_graph(self.deps, self.checkpointer)
@@ -383,6 +395,7 @@ class Tutor:
             "mastery_before": update.get("p_before"),
             "mastery_after": update.get("p_after"),
             "counted_for_bkt": update.get("counted", False),
+            "propagated": update.get("propagated", {}) if update.get("counted") else {},
             "hint": hint,
             "revealed": revealed,
             "next_action": "summary" if after["done"] else ("retry" if same_item else "next_question"),

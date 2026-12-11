@@ -26,6 +26,7 @@ import pandas as pd
 from . import bkt
 from .config import Settings, load_graph
 from .policy import MASTERY_THRESHOLD, Policy
+from .propagation import EvidencePropagator
 from .skills import SkillGraph
 
 DEFAULT_SEED = 7
@@ -127,10 +128,19 @@ class Episode:
     outcomes: list[int] = field(default_factory=list)
     declared_done_at: int | None = None
     true_mastery_at_declared: float | None = None
+    brier_at: dict[int, float] = field(default_factory=dict)  # mean (P(mastery) - truly known)^2 over skills
+    false_mastery_at: dict[int, int] = field(default_factory=dict)  # skills believed mastered but not known
+
+
+def _belief_quality(mastery: dict[str, float], learner: SimulatedLearner) -> tuple[float, int]:
+    brier = sum((p - learner.known[s]) ** 2 for s, p in mastery.items()) / len(mastery)
+    false_mastery = sum(p >= MASTERY_THRESHOLD and not learner.known[s] for s, p in mastery.items())
+    return brier, false_mastery
 
 
 def run_episode(policy: Policy, learner: SimulatedLearner, params: dict[str, bkt.BKTParams],
-                budget: int = 1000, checkpoints: tuple[int, ...] = (50, 100, 200)) -> Episode:
+                budget: int = 1000, checkpoints: tuple[int, ...] = (50, 100, 200),
+                propagator: EvidencePropagator | None = None) -> Episode:
     graph = learner.graph
     mastery = {s: params[s].p_init for s in graph.ids}
     history: list[tuple[str, bool]] = []
@@ -148,14 +158,21 @@ def run_episode(policy: Policy, learner: SimulatedLearner, params: dict[str, bkt
         ep.predictions.append(bkt.predict_correct(mastery[skill], params[skill]))
         correct = learner.practice(skill)
         ep.outcomes.append(int(correct))
-        mastery[skill] = bkt.update(mastery[skill], correct, params[skill])
+        p_before = mastery[skill]
+        post = bkt.posterior(p_before, correct, params[skill])
+        mastery[skill] = post + (1 - post) * params[skill].p_learn  # == bkt.update
+        if propagator is not None:
+            mastery.update(propagator.propagate(mastery, skill, p_before, post))
         history.append((skill, correct))
         if step in checkpoints:
             ep.known_at[step] = learner.n_known()
+            ep.brier_at[step], ep.false_mastery_at[step] = _belief_quality(mastery, learner)
         if learner.all_known():
             ep.questions_to_mastery = step
     for c in checkpoints:
         ep.known_at.setdefault(c, learner.n_known())
+        if c not in ep.brier_at:  # finished early: beliefs frozen at the end of the episode
+            ep.brier_at[c], ep.false_mastery_at[c] = _belief_quality(mastery, learner)
     return ep
 
 

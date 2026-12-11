@@ -60,6 +60,7 @@ def create_app(tutor: Tutor | None = None) -> FastAPI:
             "version": __version__,
             "llm_mode": t.llm.mode,
             "checkpointer": t.checkpointer_kind,
+            "propagation": t.settings.propagation,
             "skills": len(t.graph),
             "items": len(t.deps.bank),
         }
