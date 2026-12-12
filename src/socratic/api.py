@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -30,6 +31,14 @@ def create_app(tutor: Tutor | None = None) -> FastAPI:
     )
     app.state.tutor = tutor
 
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI's default handler echoes the offending input back; a lone surrogate in that input
+        # cannot be encoded as UTF-8 and turned a 422 into a 500. Echo only location, message and type.
+        detail = [{"loc": list(e.get("loc", ())), "msg": str(e.get("msg", "")), "type": str(e.get("type", ""))}
+                  for e in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
     def get_tutor() -> Tutor:
         if app.state.tutor is None:
             app.state.tutor = Tutor()
@@ -51,6 +60,7 @@ def create_app(tutor: Tutor | None = None) -> FastAPI:
             "version": __version__,
             "llm_mode": t.llm.mode,
             "checkpointer": t.checkpointer_kind,
+            "propagation": t.settings.propagation,
             "skills": len(t.graph),
             "items": len(t.deps.bank),
         }

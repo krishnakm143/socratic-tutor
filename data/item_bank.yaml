@@ -285,7 +285,7 @@ items:
     answer: "9"
     hints:
       - "x is being multiplied by 4. What is the inverse operation?"
-      - "Divide both sides by the coefficient of x. What is 36 divided by 4?"
+      - "Divide both sides by the coefficient of x. What number times 4 gives 36?"
     explanation: "Divide both sides by 4: x = 36 / 4 = 9."
   - id: one-3
     skill: alg_one_step_equations

@@ -104,6 +104,21 @@ class Store:
                 (learner_id, skill_id, p, int(correct), _now()),
             )
 
+    def set_beliefs(self, learner_id: str, beliefs: dict[str, float]) -> None:
+        """Update P(mastery) for skills that were *not* practised (evidence propagated over the DAG):
+        attempt and correct counters stay as they are."""
+        if not beliefs:
+            return
+        now = _now()
+        with self._tx() as c:
+            c.executemany(
+                """INSERT INTO mastery(learner_id, skill_id, p_mastery, attempts, correct, updated_at)
+                   VALUES (?, ?, ?, 0, 0, ?)
+                   ON CONFLICT(learner_id, skill_id) DO UPDATE SET
+                     p_mastery=excluded.p_mastery, updated_at=excluded.updated_at""",
+                [(learner_id, skill, float(p), now) for skill, p in beliefs.items()],
+            )
+
     # ---------------------------------------------------------------- sessions
     def create_session(self, session_id: str, learner_id: str, policy: str, max_questions: int) -> None:
         now = _now()
@@ -140,6 +155,14 @@ class Store:
                 "SELECT skill_id, correct FROM attempts WHERE learner_id=? ORDER BY id", (learner_id,)
             ).fetchall()
         return [(r["skill_id"], bool(r["correct"])) for r in rows]
+
+    def attempt_log(self, learner_id: str) -> list[dict]:
+        with self._tx() as c:
+            rows = c.execute(
+                "SELECT session_id, skill_id, item_id, correct, hints_used, p_before, p_after FROM attempts"
+                " WHERE learner_id=? ORDER BY id", (learner_id,)
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def seen_items(self, learner_id: str) -> set[str]:
         with self._tx() as c:

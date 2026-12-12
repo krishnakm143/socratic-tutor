@@ -29,6 +29,8 @@ class Settings:
     checkpoint_path: str = field(default_factory=lambda: os.getenv("SOCRATIC_CHECKPOINT_DB", "var/checkpoints.db"))
     default_policy: str = field(default_factory=lambda: os.getenv("SOCRATIC_POLICY", "adaptive"))
     max_questions: int = field(default_factory=lambda: int(os.getenv("SOCRATIC_MAX_QUESTIONS", "40")))
+    # prerequisite-aware evidence propagation: off | up | down | both | full (see socratic.propagation)
+    propagation: str = field(default_factory=lambda: os.getenv("SOCRATIC_PROPAGATION", "both"))
     use_llm_questions: bool = field(
         default_factory=lambda: os.getenv("SOCRATIC_LLM_QUESTIONS", "1").lower() in {"1", "true"}
     )

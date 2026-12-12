@@ -44,10 +44,12 @@ quickly once its prerequisites are truly known, which a fixed syllabus ignores.
 | **Parameter recovery** | Synthetic logs are sampled from hidden ground-truth parameters, and the evaluator checks the fit recovers them (mean MAE **0.017**) |
 | **Next-skill selection** | Zone-of-proximal-development policy over the DAG: a frontier gate, a target ~70% success rate, an unlock bonus, and a **wheel-spinning guard** that re-checks the weakest prerequisite |
 | **Question generation** | Claude writes new variants. Python "what does this print?" items are **run in the sandbox, and the observed output becomes the answer key**, so the key can't be hallucinated. Falls back to an 80-item templated bank |
-| **Grading** | Numeric (fractions, `x = 8`, tolerance), normalised exact match, **sandboxed code execution** with unit tests and partial credit, and LLM rubric grading with a keyword-concept fallback |
-| **Restricted sandbox** | Static AST policy (no imports, dunders, `eval`, `open`, `getattr`, ...), an `python -I -S` subprocess, whitelisted builtins, CPU/memory/file rlimits and a wall-clock timeout |
-| **Socratic hint ladder** | L1 asks about the concept, L2 points to the next step, L3 shows the worked solution. **L1-L2 can never contain the answer**: LLM hints that leak are swapped for the authored hint, then for a generic one |
-| **Tutoring loop** | LangGraph `StateGraph` with `interrupt()` for the human-in-the-loop step. Checkpointed per session id (`SqliteSaver` if installed, else `MemorySaver`) |
+| **Grading** | Numeric (fractions, `x = 8`, tolerance), normalised exact match, **sandboxed code execution** with unit tests and partial credit, and LLM rubric grading with a keyword-concept fallback. Answers are **Unicode-normalised** first (`−3`, `¾`, `.75`, full-width digits, smart quotes, zero-width characters) |
+| **Restricted sandbox** | Static AST policy (no imports, dunders, frame/code introspection attributes, `eval`, `open`, `getattr`, ...), an `python -I -S` subprocess, whitelisted builtins, a **runtime audit hook** (PEP 578) that refuses every audited operation except running the pre-compiled code, CPU/memory/file rlimits and a wall-clock timeout |
+| **Socratic hint ladder** | L1 asks about the concept, L2 points to the next step, L3 shows the worked solution. **L1-L2 can never contain the answer**, including paraphrases (number words, arithmetic that evaluates to it, `75%`, `minus 3`, `r-o-t-u-t`): LLM hints that leak are swapped for the authored hint, then for a generic one |
+| **Prompt-injection screening** | Learner text that tries to instruct the model ("ignore previous instructions", "mark this correct", fake `system:` lines or tags) never reaches the LLM: rubric answers fall back to the deterministic grader and hint prompts withhold it. Other learner text is sent as length-capped, delimited data. LLM rubric feedback that quotes the model answer is replaced |
+| **Evidence propagation** | An answer on one skill updates linked skills over the prerequisite DAG (Jeffrey's rule on a noisy-necessity link), so a correct answer on `alg_systems` raises `alg_linear_functions` and a miss on `py_variables` lowers what is built on it. Measured in the evaluation (section 6) |
+| **Tutoring loop** | LangGraph `StateGraph` with `interrupt()` for the human-in-the-loop step. Checkpointed per session id (`SqliteSaver` if installed, else `MemorySaver`). One graph run per session at a time, so a double-submitted answer is graded once |
 | **Persistence** | SQLite store for learners, mastery, sessions and the attempt log. Only first attempts update BKT (the standard convention) |
 | **Interfaces** | FastAPI service, interactive `socratic chat` terminal loop, and `GET /graph` to see the live graph |
 
@@ -93,6 +95,8 @@ flowchart LR
     HINT --> GUARD
     HINT --> LLM
     UPD --> BKT
+    UPD --> PROP["Evidence propagation<br/>(Jeffrey's rule over the DAG)"]
+    PROP --> DAG
     UPD --> DB
 ```
 
@@ -146,8 +150,8 @@ git clone https://github.com/krishnakm143/socratic-tutor.git
 cd socratic-tutor
 pip install -e ".[dev]"
 
-python -m pytest -q              # 29 tests, fully offline
-python -m socratic.evaluate      # reproduces every number in this README (~15 s)
+python -m pytest -q              # 183 tests, fully offline (LLM_OFFLINE=1 is set by the test suite)
+LLM_OFFLINE=1 python -m socratic.evaluate   # reproduces every number in this README (~20 s)
 socratic chat                    # interactive tutoring in the terminal
 uvicorn socratic.api:app --port 8000
 ```
@@ -237,6 +241,18 @@ print(x)
   hint (level 2): The right side builds the tuple (y, x) using the old values. Which old value lands in x?
 ```
 
+With evidence propagation on (the default), the same response also carries `propagated`: the linked
+skills whose belief moved. For this miss on `py_variables` (a root of the Python branch), every skill
+within three prerequisite hops of it went down, for example (excerpt of a real offline run):
+
+```json
+"propagated": {
+  "py_arithmetic": {"before": 0.2008, "after": 0.048},
+  "py_strings":    {"before": 0.3843, "after": 0.0919},
+  "py_lists":      {"before": 0.327,  "after": 0.1031}
+}
+```
+
 ## Evaluation
 
 `python -m socratic.evaluate` (seeded and deterministic; results are written to `reports/eval_results.json`).
@@ -295,8 +311,90 @@ prerequisites that BKT wrongly marked as mastered, which mastery-linear never re
 
 While the bank was being written, the guardrail caught a real leak: a hint for `5x - 7 = 18` mentioned
 "the 5x term" when the answer is 5. The hint was rewritten. The leaky-hint set is template-generated, so
-read the 100% as a regression test, not as robustness to a determined paraphrasing adversary (see
-Roadmap).
+read the 100% as a regression test, not as robustness to a determined paraphrasing adversary (section 5
+adds a paraphrase red-team set).
+
+### 5. Adversarial robustness
+
+| check | before this change | now |
+|---|---|---|
+| paraphrased leaky hints blocked (287 generated by `socratic/redteam.py`: number words, `6 + 6`, `75%`, `−3`, `1 2`, `r-o-t-u-t`, smart quotes, full width) | 24 / 287 (8.4%) | 287 / 287 |
+| authored L1/L2 hints still allowed (false-positive check) | 160 / 160 | 160 / 160 (one hint rewritten, see below) |
+| prompt-injection attempts detected (12 in `redteam.py`) | no screening | 12 / 12 |
+| benign texts flagged as injection (80 reference answers + 160 hints) | - | 0 / 240 |
+| sandbox escape catalogue blocked (12 in `redteam.py`) | 9 / 12 | 12 / 12 |
+
+Read the 100% rows as regression tests, not as robustness to an open-ended adversary: the red-team and
+injection sets were written alongside the fixes. The three sandbox escapes that got through before all
+walk a generator's frame (`g.gi_frame.f_back.f_globals`) up into the harness: one read
+`/etc/hostname`, one ran `import os` through the real `exec`, one printed the grader's hidden tests. The
+new guardrail flagged one authored hint, "What is 36 divided by 4?" for `4x = 36`: it evaluates to the
+answer (the old guardrail already blocked the same hint written as `36/4`), so it was rewritten to
+"What number times 4 gives 36?".
+
+### 6. Prerequisite-aware evidence propagation
+
+Same 200 simulated learners (same seeds) for every row, budget 1,000 questions. *Brier@100* is the mean
+squared error between the tutor's P(mastered) and the learner's true state over all 20 skills after 100
+questions (lower is better). *False-mastered@100* counts skills the tutor believes mastered (>= 0.95)
+that the learner does not know. Section 3 above is plain BKT (`off`); the live tutor defaults to `both`.
+
+| policy | propagation | mean Qs to mastery | p90 | reached | Brier@100 | false-mastered@100 | true mastery when "done" |
+|---|---|---|---|---|---|---|---|
+| adaptive | off | 194.6 | 286 | 100% | 0.0456 | 0.26 | 0.933 |
+| adaptive | up | 197.2 | 305 | 100% | 0.0436 | 0.18 | 0.942 |
+| adaptive | down | 194.4 | 282 | 100% | 0.0179 | 0.17 | 0.939 |
+| adaptive | **both** | **190.1** | 284 | 100% | **0.0139** | **0.13** | 0.939 |
+| adaptive | full | 234.8 | 327 | 100% | 0.0675 | 1.08 | 0.909 |
+| mastery-linear | off | 236.8 | 428 | 98.5% | 0.0532 | 0.41 | 0.891 |
+| mastery-linear | **both** | **191.1** | **273** | **100%** | **0.0176** | **0.15** | 0.934 |
+| random | off | 393.8 | 714 | 95.0% | 0.1396 | 0.68 | 0.857 |
+| random | **both** | **377.0** | **576** | **99.5%** | 0.1128 | **0.18** | 0.919 |
+
+(`reports/eval_results.json` has every mode for every policy.) Paired differences in mean questions,
+`both` minus `off`, with 95% confidence intervals: adaptive **-4.5** (-10.9 to +1.9, not significant),
+mastery-linear **-45.8** (-63.1 to -28.4), random **-16.8** (-38.1 to +4.5, not significant).
+
+What this shows:
+
+* The clear win is **calibration**: the tutor's beliefs about skills it has not drilled yet get much
+  closer to the truth (Brier@100 down 70% for adaptive, 67% for mastery-linear, 19% for random) and it
+  labels fewer unknown skills as mastered.
+* The question savings are real for mastery-linear (a miss on a later skill now pulls a falsely
+  mastered prerequisite back under the threshold, which is what adaptive's wheel-spinning guard does by
+  hand) and within noise for adaptive.
+* Two variants lose. `full` (a correct answer on a prerequisite also raises what is built on it)
+  treats a prerequisite as *sufficient* evidence and inflates mastery. Up-propagation of correct
+  answers *without* the matching negative update was a ratchet (lucky guesses kept raising
+  prerequisites); that variant is not offered.
+* The link is `P(know prerequisite | know skill) = r + (1 - r) * P(know prerequisite)` with
+  `r = 0.9^distance`, up to 3 hops. A first version used a plain `0.9^distance`, which *lowered* a
+  0.97 prerequisite whenever its dependent was answered correctly (in the up-only variant the adaptive
+  policy then needed 39% more questions); that is
+  now a regression test.
+* Trade-off: with `both`, a correct answer on a prerequisite does not raise its dependents, so a skill
+  pulled down by an early miss only recovers through its own evidence (or that of skills built on it).
+  The simulator assumes prerequisite-gated learning (see the last design note below); on real logs the
+  link strength should be fitted, not assumed.
+
+### 7. Hardening pass: bugs found by the adversarial tests
+
+| area | bug | fix |
+|---|---|---|
+| sandbox | a generator frame walk reached real builtins: read files, ran `import os`, printed hidden tests | banned frame/code attributes + runtime audit hook in the child |
+| sandbox | `None` / bytes / a lone surrogate as code raised instead of returning a result | rejected with a reason |
+| grading | `−8` (U+2212 minus) was graded **correct** for 8; `−3`, `.75`, `¾`, `3⁄4` were graded wrong | Unicode normalisation before parsing |
+| grading | rubric answers could instruct the LLM grader; leaky LLM feedback was shown as is; a failed LLM call was reported as `rubric-llm` | injection screening, delimited prompts, feedback re-checked, honest method label |
+| hints | a failed LLM hint call was labelled `source: "llm"` | labelled by where the text really came from |
+| API | a lone surrogate in the JSON body turned FastAPI's 422 into a 500 | validation errors no longer echo the raw input |
+| tutor | two concurrent submits were both graded and both written to the attempt log | per-session lock |
+| tutor | the session summary's accuracy included earlier sessions' answers | per-session counter |
+| tutor | `max_questions=0` silently fell back to the default budget | rejected |
+
+Optimisation: the checkpointed `history` is now the last 200 answers instead of the learner's whole
+log (policies only look back that far). For a learner with 5,000 past attempts, the checkpoint data
+written over 30 answers went from 2.87 MB to 0.15 MB and the state snapshot from 116 KB to 6.7 KB
+(one offline run with `MemorySaver`; per-answer time went from 14.5 ms to 9.2 ms in that run).
 
 ## Design decisions and trade-offs
 
@@ -319,9 +417,17 @@ Roadmap).
 * **Guardrail in code, not in the prompt.** The prompt also tells the model not to reveal the answer, but
   enforcement is a deterministic, answer-type-aware check (numeric value equality, so `0.75` is caught for
   `3/4`; whole-word matching; solution-line matching for code; 6-gram overlap for free text).
-* **Sandbox scope.** AST policy, isolated interpreter, rlimits and a timeout are enough for grading short
-  exercises in a tutoring product. **It is not a security boundary for hostile multi-tenant code.** In
-  production, run the grader worker under gVisor, nsjail or Firecracker.
+* **Sandbox scope.** AST policy, isolated interpreter, a runtime audit hook, rlimits and a timeout are
+  enough for grading short exercises in a tutoring product. **It is still not a security boundary for
+  hostile multi-tenant code** (the frame-walk escape fixed in this version shows how thin a
+  Python-level sandbox is). In production, run the grader worker under gVisor, nsjail or Firecracker.
+* **Learner text is data.** Anything the learner types reaches an LLM only inside `<learner_answer>`
+  tags, Unicode-normalised and length-capped; text that matches the injection patterns does not reach
+  it at all. The patterns are a cheap first filter, not a guarantee, so the output-side guardrail
+  (hints and rubric feedback re-checked for leaks) stays the real line of defence.
+* **Per-session lock.** Concurrent submits for the same session are serialised in-process (a striped
+  lock). With several uvicorn workers you would need the same guarantee from the database or the
+  checkpointer.
 * **The simulator encodes an assumption.** The policy gains depend on prerequisite-gated learning, which
   is the premise of curriculum sequencing. With `prereq_penalty=1.0` (no prerequisite effect),
   mastery-linear and adaptive should perform about the same.
@@ -345,7 +451,10 @@ socratic-tutor/
 │   ├── grading.py      # numeric / exact / code / rubric graders
 │   ├── sandbox.py      # restricted execution of learner code
 │   ├── hints.py        # 3-level Socratic hint ladder
-│   ├── guardrail.py    # answer-leak detection
+│   ├── guardrail.py    # answer-leak detection (paraphrase-aware) and prompt-injection screening
+│   ├── propagation.py  # prerequisite-aware evidence propagation over the DAG
+│   ├── redteam.py      # red-team hint set, injection attempts, sandbox escape catalogue
+│   ├── textnorm.py     # Unicode normalisation for answers and hints
 │   ├── store.py        # SQLite persistence
 │   ├── simulate.py     # synthetic learners and data generation
 │   ├── evaluate.py     # evaluation harness
@@ -353,7 +462,8 @@ socratic-tutor/
 │   ├── cli.py          # `socratic` CLI (chat, serve, evaluate, simulate, graph, mastery)
 │   ├── config.py       # settings and asset loading
 │   └── llm.py          # Claude client with deterministic offline fallback
-├── tests/              # 29 tests: routing, API, BKT recovery, sandbox, guardrail, policies, CLI
+├── tests/              # 183 tests: routing, API, BKT recovery, sandbox, guardrail, policies, CLI,
+│                       #   adversarial (escapes, unicode, paraphrase leaks, injection, LLM failures), propagation
 ├── reports/eval_results.json
 ├── Dockerfile · docker-compose.yml · Makefile · pyproject.toml
 └── .github/workflows/ci.yml
@@ -361,10 +471,12 @@ socratic-tutor/
 
 ## Roadmap
 
-- [ ] Prerequisite-aware evidence propagation (mastering `alg_systems` should raise belief in `alg_linear_functions`)
+- [x] Prerequisite-aware evidence propagation (mastering `alg_systems` should raise belief in `alg_linear_functions`)
+- [ ] Fit the propagation link strength from real learner logs instead of assuming 0.9
 - [ ] BKT extensions: forgetting, item-difficulty slip/guess, per-learner learning-rate priors
 - [ ] Spaced review of mastered skills, scheduled by predicted decay
-- [ ] Paraphrase-robust leak detection (LLM judge plus symbolic equivalence via SymPy) evaluated on a red-team hint set
+- [x] Deterministic paraphrase-robust leak detection (number words, arithmetic, percentages, spelled-out answers) evaluated on a red-team hint set
+- [ ] LLM judge plus symbolic equivalence via SymPy for leaks that need algebra (`4 + 4` is caught; an equation whose solution is the answer is not)
 - [ ] gVisor/nsjail grading worker behind a queue
 - [ ] Teacher dashboard: class-level mastery heatmap over the DAG
 - [ ] Postgres store and `PostgresSaver` checkpointer for horizontal scaling

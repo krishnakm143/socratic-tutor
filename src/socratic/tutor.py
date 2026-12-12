@@ -18,6 +18,7 @@ The graph is checkpointed per session (``thread_id = session_id``) with
 from __future__ import annotations
 
 import logging
+import threading
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,11 +35,14 @@ from .hints import MAX_LEVEL, HintLadder
 from .items import Item, ItemBank
 from .llm import LLMClient
 from .policy import MASTERY_THRESHOLD, POLICY_NAMES, make_policy
+from .propagation import EvidencePropagator, make_propagator
 from .questions import QuestionGenerator, difficulty_for
 from .skills import SkillGraph
 from .store import Store
+from .textnorm import storable
 
 log = logging.getLogger(__name__)
+HISTORY_WINDOW = 200  # policies only look at recent history; keeps the checkpointed state O(1) per step
 
 
 class SessionState(TypedDict, total=False):
@@ -50,6 +54,7 @@ class SessionState(TypedDict, total=False):
     history: list[tuple[str, bool]]
     seen_items: list[str]
     questions_answered: int
+    correct_answers: int
     current_skill: str | None
     item: dict | None  # server-side only (contains the answer key)
     attempts: int  # attempts on the current item
@@ -93,6 +98,7 @@ class TutorDeps:
     generator: QuestionGenerator
     grader: Grader
     hints: HintLadder
+    propagator: EvidencePropagator | None = None
 
 
 def build_session_graph(deps: TutorDeps, checkpointer: Any | None = None):
@@ -150,19 +156,29 @@ def build_session_graph(deps: TutorDeps, checkpointer: Any | None = None):
             # BKT convention: only the first response to an item is evidence of knowledge.
             return {"last_update": {"skill_id": skill, "p_before": p_before, "p_after": p_before,
                                     "counted": False}}
-        p_after = bkt.update(p_before, correct, deps.params[skill])
+        posterior = bkt.posterior(p_before, correct, deps.params[skill])
+        p_after = posterior + (1 - posterior) * deps.params[skill].p_learn  # == bkt.update
+        mastery = {**state["mastery"], skill: p_after}
+        propagated: dict[str, float] = {}
+        if deps.propagator is not None:
+            propagated = deps.propagator.propagate(mastery, skill, p_before, posterior)
+            mastery.update(propagated)
         deps.store.set_mastery(state["learner_id"], skill, p_after, correct)
+        deps.store.set_beliefs(state["learner_id"], propagated)
         deps.store.log_attempt(
             session_id=state["session_id"], learner_id=state["learner_id"], skill_id=skill, item_id=item.id,
             answer=state.get("last_answer") or "", correct=correct, hints_used=state.get("hint_level", 0),
             p_before=p_before, p_after=p_after,
         )
         return {
-            "mastery": {**state["mastery"], skill: p_after},
-            "history": [*state.get("history", []), (skill, correct)],
+            "mastery": mastery,
+            "history": [*state.get("history", []), (skill, correct)][-HISTORY_WINDOW:],
             "questions_answered": state.get("questions_answered", 0) + 1,
+            "correct_answers": state.get("correct_answers", 0) + int(correct),
             "last_update": {"skill_id": skill, "p_before": round(p_before, 4), "p_after": round(p_after, 4),
-                            "counted": True, "mastered": p_after >= MASTERY_THRESHOLD},
+                            "counted": True, "mastered": p_after >= MASTERY_THRESHOLD,
+                            "propagated": {k: {"before": round(state["mastery"][k], 4), "after": round(v, 4)}
+                                           for k, v in sorted(propagated.items())}},
         }
 
     def hint(state: SessionState) -> dict:
@@ -173,14 +189,15 @@ def build_session_graph(deps: TutorDeps, checkpointer: Any | None = None):
 
     def summary(state: SessionState) -> dict:
         mastery = state.get("mastery", {})
-        history = state.get("history", [])
+        answered = state.get("questions_answered", 0)
         mastered = sorted(s for s, p in mastery.items() if p >= MASTERY_THRESHOLD)
         deps.store.set_session_status(state["session_id"], "completed")
         return {
             "done": True,
             "summary": {
-                "questions_answered": state.get("questions_answered", 0),
-                "accuracy": round(sum(c for _, c in history) / len(history), 3) if history else None,
+                "questions_answered": answered,
+                # this session only (history also carries earlier sessions for the policy)
+                "accuracy": round(state.get("correct_answers", 0) / answered, 3) if answered else None,
                 "skills_mastered": mastered,
                 "n_mastered": len(mastered),
                 "n_skills": len(mastery),
@@ -246,9 +263,17 @@ class Tutor:
             generator=QuestionGenerator(bank, graph, self.llm, use_llm=self.settings.use_llm_questions),
             grader=Grader(self.llm),
             hints=HintLadder(self.llm),
+            propagator=make_propagator(graph, self.settings.propagation),
         )
         self.checkpointer, self.checkpointer_kind = make_checkpointer(self.settings.checkpoint_path)
         self.app = build_session_graph(self.deps, self.checkpointer)
+        # One graph run per session at a time: a double-clicked "submit" must not resume the same
+        # interrupt twice (that would grade and update BKT twice). Per process; multi-worker deployments
+        # need the same guarantee from the checkpointer / a database lock. Striped, so memory stays bounded.
+        self._locks = [threading.Lock() for _ in range(64)]
+
+    def _session_lock(self, session_id: str) -> threading.Lock:
+        return self._locks[hash(session_id) % len(self._locks)]
 
     @property
     def graph(self) -> SkillGraph:
@@ -295,7 +320,9 @@ class Tutor:
         policy = policy or self.settings.default_policy
         if policy not in POLICY_NAMES:
             raise ValueError(f"unknown policy {policy!r}; choose from {POLICY_NAMES}")
-        max_q = max_questions or self.settings.max_questions
+        max_q = self.settings.max_questions if max_questions is None else int(max_questions)
+        if max_q < 1:
+            raise ValueError("max_questions must be at least 1")
         self.store.ensure_learner(learner_id)
         session_id = uuid.uuid4().hex[:12]
         self.store.create_session(session_id, learner_id, policy, max_q)
@@ -305,9 +332,10 @@ class Tutor:
             "policy": policy,
             "max_questions": max_q,
             "mastery": self.learner_mastery(learner_id),
-            "history": self.store.history(learner_id),
+            "history": self.store.history(learner_id)[-HISTORY_WINDOW:],
             "seen_items": sorted(self.store.seen_items(learner_id)),
             "questions_answered": 0,
+            "correct_answers": 0,
             "done": False,
         }
         self.app.invoke(initial, self._config(session_id))
@@ -337,11 +365,16 @@ class Tutor:
         return {"session_id": session_id, "done": False, "question": pending}
 
     def answer(self, session_id: str, answer: str | None = None, request_hint: bool = False) -> dict:
+        self._snapshot(session_id)  # 404 before taking a lock for an unknown id
+        with self._session_lock(session_id):
+            return self._answer_locked(session_id, answer, request_hint)
+
+    def _answer_locked(self, session_id: str, answer: str | None, request_hint: bool) -> dict:
         snap = self._snapshot(session_id)
         if self._pending(snap) is None:
             raise SessionFinished(session_id)
         item = snap.values["item"]
-        resume = {"hint": True} if request_hint else {"answer": answer or ""}
+        resume = {"hint": True} if request_hint else {"answer": storable(answer)}
         values = self.app.invoke(Command(resume=resume), self._config(session_id))
         grade = values.get("last_grade") or {}
         update = values.get("last_update") or {}
@@ -362,6 +395,7 @@ class Tutor:
             "mastery_before": update.get("p_before"),
             "mastery_after": update.get("p_after"),
             "counted_for_bkt": update.get("counted", False),
+            "propagated": update.get("propagated", {}) if update.get("counted") else {},
             "hint": hint,
             "revealed": revealed,
             "next_action": "summary" if after["done"] else ("retry" if same_item else "next_question"),
